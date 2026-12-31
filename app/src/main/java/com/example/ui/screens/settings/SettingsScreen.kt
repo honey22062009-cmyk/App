@@ -79,6 +79,7 @@ fun SettingsScreen(
     val profileName by repository.settings.profileNameFlow.collectAsState(initial = "")
     val isProtectionEnabled by repository.settings.isProtectionEnabledFlow.collectAsState(initial = true)
     val dailyGoal by repository.settings.focusDailyGoalFlow.collectAsState(initial = 120)
+    val weeklyGoal by repository.settings.focusWeeklyGoalFlow.collectAsState(initial = 600)
     var editableName by remember(profileName) { mutableStateOf(profileName) }
     var message by remember { mutableStateOf<String?>(null) }
     var importUri by remember { mutableStateOf<android.net.Uri?>(null) }
@@ -218,6 +219,20 @@ fun SettingsScreen(
                         )
                     }
                 }
+                Text("Weekly focus goal", style = MaterialTheme.typography.titleMedium)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    listOf(300, 600, 900, 1_200).forEach { minutes ->
+                        FilterChip(
+                            selected = weeklyGoal == minutes,
+                            onClick = { scope.launch { repository.settings.setFocusWeeklyGoal(minutes) } },
+                            label = { Text("${minutes / 60}h") }
+                        )
+                    }
+                }
+                Text("Weekly goals are measured from saved focus-session minutes. Pick a target that fits your routine.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("The target is used in Focus and Progress summaries; it does not force a timer.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
