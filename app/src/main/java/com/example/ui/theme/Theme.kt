@@ -19,17 +19,17 @@ private val AppShapes = Shapes(
 
 private val DarkColorScheme = darkColorScheme(
     primary = BrandPrimaryDark,
-    onPrimary = Color(0xFF25163F),
-    primaryContainer = Color(0xFF49336E),
-    onPrimaryContainer = Color(0xFFF0E5FF),
-    secondary = Color(0xFFFFA2B5),
-    onSecondary = Color(0xFF3A1524),
-    secondaryContainer = Color(0xFF603143),
-    onSecondaryContainer = Color(0xFFFFE0E7),
+    onPrimary = Color(0xFF182018),
+    primaryContainer = Color(0xFF344431),
+    onPrimaryContainer = Color(0xFFE1EBD4),
+    secondary = Color(0xFFD5B99A),
+    onSecondary = Color(0xFF302316),
+    secondaryContainer = Color(0xFF51402D),
+    onSecondaryContainer = Color(0xFFF1E2CE),
     tertiary = BrandEmeraldDark,
-    onTertiary = Color(0xFF082E25),
-    tertiaryContainer = Color(0xFF1B5144),
-    onTertiaryContainer = Color(0xFFCDF6E9),
+    onTertiary = Color(0xFF102318),
+    tertiaryContainer = Color(0xFF284735),
+    onTertiaryContainer = Color(0xFFD7EBDD),
     background = DarkBackground,
     onBackground = DarkOnBackground,
     surface = DarkSurface,
@@ -38,25 +38,25 @@ private val DarkColorScheme = darkColorScheme(
     onSurfaceVariant = DarkOnSurfaceVariant,
     outline = DarkOutline,
     outlineVariant = DarkSurfaceBorder,
-    error = Color(0xFFFFB4C1),
-    onError = Color(0xFF561D2A),
-    errorContainer = Color(0xFF713042),
-    onErrorContainer = Color(0xFFFFD9E0)
+    error = Color(0xFFFFB4A8),
+    onError = Color(0xFF3E1712),
+    errorContainer = Color(0xFF633028),
+    onErrorContainer = Color(0xFFFFDAD3)
 )
 
 private val LightColorScheme = lightColorScheme(
     primary = BrandPrimary,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE8DDFB),
-    onPrimaryContainer = Color(0xFF321B55),
-    secondary = Color(0xFFCA5C78),
+    primaryContainer = Color(0xFFDCE7D3),
+    onPrimaryContainer = Color(0xFF1D321D),
+    secondary = Color(0xFF8D6545),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFFFE0E8),
-    onSecondaryContainer = Color(0xFF511C2D),
+    secondaryContainer = Color(0xFFF0E0CD),
+    onSecondaryContainer = Color(0xFF352313),
     tertiary = BrandEmerald,
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFD4F2E9),
-    onTertiaryContainer = Color(0xFF123E33),
+    tertiaryContainer = Color(0xFFD8E9DC),
+    onTertiaryContainer = Color(0xFF183A27),
     background = LightBackground,
     onBackground = LightOnBackground,
     surface = LightSurface,
@@ -67,43 +67,44 @@ private val LightColorScheme = lightColorScheme(
     outlineVariant = LightSurfaceBorder,
     error = BrandCrimson,
     onError = Color.White,
-    errorContainer = Color(0xFFFFE1E7),
-    onErrorContainer = Color(0xFF641F32)
+    errorContainer = Color(0xFFF8DED8),
+    onErrorContainer = Color(0xFF542019)
 )
 
 @Composable
 fun StrictBlockerTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
-    accent: String = "plum",
+    accent: String = "moss",
     content: @Composable () -> Unit
 ) {
     val base = if (darkTheme) DarkColorScheme else LightColorScheme
+    // Legacy saved names map to their closest natural palette, so existing installs migrate cleanly.
     val palette = when (accent) {
-        "rose" -> if (darkTheme) {
-            listOf(Color(0xFFFFA2B5), Color(0xFF643343), Color(0xFFFFDCE5), Color(0xFFFFA2B5))
+        "clay", "rose" -> if (darkTheme) {
+            listOf(Color(0xFFE0A486), Color(0xFF684435), Color(0xFFFFE4D5), Color(0xFFD5B99A))
         } else {
-            listOf(Color(0xFFB93F68), Color(0xFFFFDCE5), Color(0xFF5B1730), Color(0xFFCA5C78))
+            listOf(Color(0xFF985A3F), Color(0xFFF1DCCE), Color(0xFF442719), Color(0xFFB98255))
         }
-        "amber" -> if (darkTheme) {
-            listOf(Color(0xFFFFC36E), Color(0xFF60401F), Color(0xFFFFE5BE), Color(0xFFFFC36E))
+        "sand", "amber" -> if (darkTheme) {
+            listOf(Color(0xFFD8C39B), Color(0xFF5C4B31), Color(0xFFF6E8C8), Color(0xFFBFA77B))
         } else {
-            listOf(Color(0xFF8A5415), Color(0xFFFFE5BE), Color(0xFF4D2D0B), Color(0xFFB77832))
+            listOf(Color(0xFF80663D), Color(0xFFF0E5CC), Color(0xFF392B17), Color(0xFFB18B55))
         }
-        "ocean" -> if (darkTheme) {
-            listOf(Color(0xFF91CCFF), Color(0xFF244A68), Color(0xFFD8EEFF), Color(0xFF91CCFF))
+        "slate", "ocean" -> if (darkTheme) {
+            listOf(Color(0xFFA6BDB2), Color(0xFF344B43), Color(0xFFE1EEE7), Color(0xFF91A99E))
         } else {
-            listOf(Color(0xFF24669C), Color(0xFFD8EEFF), Color(0xFF143D60), Color(0xFF3987BE))
+            listOf(Color(0xFF4F7164), Color(0xFFDCE8E0), Color(0xFF203B30), Color(0xFF6D8C7E))
         }
         else -> if (darkTheme) {
-            listOf(Color(0xFFD0B9FF), Color(0xFF49336E), Color(0xFFF0E5FF), Color(0xFFD0B9FF))
+            listOf(Color(0xFFB8C99A), Color(0xFF344431), Color(0xFFE1EBD4), Color(0xFFA8C8AF))
         } else {
-            listOf(Color(0xFF7651C8), Color(0xFFE8DDFB), Color(0xFF321B55), Color(0xFFCA5C78))
+            listOf(Color(0xFF536B4D), Color(0xFFDCE7D3), Color(0xFF1D321D), Color(0xFF587C68))
         }
     }
     val scheme = base.copy(
         primary = palette[0],
-        onPrimary = if (darkTheme) Color(0xFF25163F) else Color.White,
+        onPrimary = if (darkTheme) Color(0xFF182018) else Color.White,
         primaryContainer = palette[1],
         onPrimaryContainer = palette[2],
         secondary = palette[3]
