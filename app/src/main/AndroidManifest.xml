@@ -83,6 +83,18 @@
                 android:value="Enforce scheduled application blocking and background verification" />
         </service>
 
+        <!-- Home-screen productivity widget -->
+        <receiver
+            android:name=".widget.ProductivityWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/productivity_widget_info" />
+        </receiver>
+
         <!-- Boot & App Update Receiver -->
         <receiver
             android:name=".receiver.BootReceiver"
