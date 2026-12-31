@@ -46,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -336,6 +337,9 @@ private fun TimerPanel(
     onResume: () -> Unit,
     onReset: () -> Unit
 ) {
+    var customDuration by remember(snapshot.selectedMinutes) {
+        mutableFloatStateOf(snapshot.selectedMinutes.toFloat())
+    }
     AppSurface(
         modifier = modifier,
         shape = RoundedCornerShape(28.dp),
@@ -472,10 +476,10 @@ private fun TimerPanel(
                     }
                     Text("Custom duration: ${snapshot.selectedMinutes} min", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Slider(
-                        value = snapshot.selectedMinutes.toFloat(),
-                        onValueChange = { onSelectMinutes(it.toInt().coerceIn(5, 120)) },
-                        valueRange = 5f..120f,
-                        steps = 22
+                        value = customDuration,
+                        onValueChange = { customDuration = it },
+                        onValueChangeFinished = { onSelectMinutes(customDuration.toInt().coerceIn(5, 120)) },
+                        valueRange = 5f..120f
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
