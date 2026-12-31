@@ -70,6 +70,7 @@ import com.example.ui.screens.apps.AppsScreen
 import com.example.ui.screens.dashboard.DashboardScreen
 import com.example.ui.screens.focus.FocusScreen
 import com.example.ui.screens.progress.ProgressScreen
+import com.example.ui.screens.planner.PlannerScreen
 import com.example.ui.screens.onboarding.AppTourDialog
 import com.example.ui.screens.onboarding.LocalProfileGateScreen
 import com.example.ui.screens.legal.LegalComplianceScreen
@@ -467,6 +468,9 @@ fun ScreenContent(
         }
         Screen.Progress -> {
             ProgressScreen()
+        }
+        Screen.Planner -> {
+            PlannerScreen(onNavigateToFocus = { onNavigateToScreen(Screen.Focus) })
         }
         Screen.Focus -> {
             FocusScreen()
