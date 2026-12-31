@@ -423,7 +423,7 @@ fun AppsScreen(
                 }
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = if (isTablet) 360.dp else 560.dp),
+                    columns = GridCells.Fixed(if (isTablet) 2 else 1),
                     modifier = Modifier.fillMaxSize(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
