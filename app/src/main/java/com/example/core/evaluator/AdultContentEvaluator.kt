@@ -83,7 +83,8 @@ object AdultContentEvaluator {
         ADULT_DOMAIN("18+ Adult Website"),
         EXPLICIT_SEARCH("Explicit Sexual Search"),
         VISIBLE_CONTEXT("Restricted 18+ Content"),
-        INCOGNITO_RESTRICTED("Private/Incognito Browsing")
+        INCOGNITO_RESTRICTED("Private/Incognito Browsing"),
+        CUSTOM_DOMAIN("Blocked Website")
     }
 
     /**
@@ -172,6 +173,32 @@ object AdultContentEvaluator {
         }
     }
 
+    /** Matches exact domains and their subdomains without matching deceptive suffixes. */
+    fun matchesCustomBlockedDomain(rawAddress: String, blockedDomains: Set<String>): Boolean {
+        val host = extractDomain(rawAddress).removePrefix("www.").trimEnd( '.' )
+        if (host.isBlank()) return false
+        return blockedDomains.any { rawRule ->
+            val rule = normalizeCustomDomain(rawRule) ?: return@any false
+            host == rule || host.endsWith(".$rule")
+        }
+    }
+
+    fun normalizeCustomDomain(raw: String): String? {
+        var value = raw.trim().lowercase(Locale.ROOT)
+        value = value.removePrefix("https://").removePrefix("http://")
+        value = value.substringBefore('/').substringBefore('?').substringBefore('#').substringBefore(':')
+        value = value.removePrefix("www.").trimEnd( '.' )
+        if (value.length !in 3..253 || value.contains("..")) return null
+        val labels = value.split(".")
+        if (labels.size < 2) return null
+        val valid = labels.all { label ->
+            label.length in 1..63 &&
+                label.first().isLetterOrDigit() &&
+                label.last().isLetterOrDigit() &&
+                label.all { it.isLetterOrDigit() || it == '-' }
+        }
+        return value.takeIf { valid }
+    }
     /**
      * Checks if a domain or any of its parent domains match the adult blocklist.
      */
