@@ -76,6 +76,7 @@ import com.example.ui.components.AppSurface
 import com.example.ui.components.StrictBlockerLogo
 import com.example.ui.components.BunnyCompanion
 import com.example.ui.components.BunnyMood
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -100,6 +101,7 @@ fun FocusScreen() {
     val ambientAudio = remember(context) { AmbientAudioController() }
     var ambientSound by remember { mutableStateOf(AmbientSoundPreset.OFF) }
     var ambientVolume by remember { mutableFloatStateOf(0.14f) }
+    var ambientError by remember { mutableStateOf<String?>(null) }
     val preferences = remember(context) { FocusSessionPreferences(context.applicationContext) }
     val settings = remember(context) { SettingsPreferences(context.applicationContext) }
     val dailyGoal by settings.focusDailyGoalFlow.collectAsState(initial = 120)
@@ -139,6 +141,7 @@ fun FocusScreen() {
     LaunchedEffect(lifecycleOwner, ambientSound) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             try {
+                ambientError = null
                 if (ambientSound == AmbientSoundPreset.OFF) {
                     awaitCancellation()
                 } else {
@@ -147,6 +150,10 @@ fun FocusScreen() {
                         ambientAudio.setVolume(volume)
                     }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                ambientError = "Ambient audio could not start on this device. Your focus timer is unaffected."
             } finally {
                 ambientAudio.stop()
             }
@@ -333,6 +340,7 @@ fun FocusScreen() {
             FocusRoomPanel(
                 selectedSound = ambientSound,
                 volume = ambientVolume,
+                errorMessage = ambientError,
                 onSoundSelected = { ambientSound = it },
                 onVolumeChange = { ambientVolume = it }
             )
@@ -361,6 +369,7 @@ fun FocusScreen() {
 private fun FocusRoomPanel(
     selectedSound: AmbientSoundPreset,
     volume: Float,
+    errorMessage: String?,
     onSoundSelected: (AmbientSoundPreset) -> Unit,
     onVolumeChange: (Float) -> Unit
 ) {
@@ -419,15 +428,23 @@ private fun FocusRoomPanel(
                 )
             }
 
-            Text(
-                if (selectedSound == AmbientSoundPreset.OFF) {
-                    "Sound is off. Choose a noise profile to add a quiet background layer."
-                } else {
-                    "Audio is created locally, uses no downloaded tracks and stops automatically when you leave Focus."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (errorMessage != null) {
+                Text(
+                    errorMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            } else {
+                Text(
+                    if (selectedSound == AmbientSoundPreset.OFF) {
+                        "Sound is off. Choose a noise profile to add a quiet background layer."
+                    } else {
+                        "Audio is created locally, uses no downloaded tracks and stops automatically when you leave Focus."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
