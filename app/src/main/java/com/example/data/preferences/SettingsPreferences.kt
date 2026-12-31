@@ -33,6 +33,7 @@ class SettingsPreferences(private val context: Context) {
         val DAILY_REMINDER_MINUTES = intPreferencesKey("daily_reminder_minutes")
         val FOCUS_DAILY_GOAL = intPreferencesKey("focus_daily_goal")
         val FOCUS_WEEKLY_GOAL = intPreferencesKey("focus_weekly_goal")
+        val SMART_FOCUS_MODE_ENABLED = booleanPreferencesKey("smart_focus_mode_enabled")
 
         val ADULT_PROTECTION_ENABLED = booleanPreferencesKey("adult_protection_enabled")
         val STRICT_ADULT_MODE = booleanPreferencesKey("strict_adult_mode")
@@ -57,6 +58,7 @@ class SettingsPreferences(private val context: Context) {
     val dailyReminderMinutesFlow: Flow<Int> = context.dataStore.data.map { it[PreferencesKeys.DAILY_REMINDER_MINUTES] ?: -1 }
     val focusDailyGoalFlow: Flow<Int> = context.dataStore.data.map { (it[PreferencesKeys.FOCUS_DAILY_GOAL] ?: 120).coerceIn(15, 600) }
     val focusWeeklyGoalFlow: Flow<Int> = context.dataStore.data.map { (it[PreferencesKeys.FOCUS_WEEKLY_GOAL] ?: 600).coerceIn(60, 3_600) }
+    val smartFocusModeEnabledFlow: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.SMART_FOCUS_MODE_ENABLED] ?: false }
     val isOverlayShieldEnabledFlow: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.SHOW_OVERLAY_SHIELD] ?: true }
 
     val isAdultProtectionEnabledFlow: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.ADULT_PROTECTION_ENABLED] ?: true }
@@ -96,6 +98,9 @@ class SettingsPreferences(private val context: Context) {
     }
     suspend fun setFocusWeeklyGoal(minutes: Int) {
         context.dataStore.edit { it[PreferencesKeys.FOCUS_WEEKLY_GOAL] = minutes.coerceIn(60, 3_600) }
+    }
+    suspend fun setSmartFocusModeEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.SMART_FOCUS_MODE_ENABLED] = enabled }
     }
     suspend fun setOverlayShieldEnabled(enabled: Boolean) {
         context.dataStore.edit { it[PreferencesKeys.SHOW_OVERLAY_SHIELD] = enabled }
