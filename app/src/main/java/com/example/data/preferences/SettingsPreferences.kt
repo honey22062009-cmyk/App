@@ -48,7 +48,7 @@ class SettingsPreferences(private val context: Context) {
     }
 
     val themeModeFlow: Flow<String> = context.dataStore.data.map { it[PreferencesKeys.THEME_MODE] ?: "system" }
-    val themeAccentFlow: Flow<String> = context.dataStore.data.map { it[PreferencesKeys.THEME_ACCENT]?.takeIf { value -> value in setOf("plum", "rose", "amber", "ocean") } ?: "plum" }
+    val themeAccentFlow: Flow<String> = context.dataStore.data.map { it[PreferencesKeys.THEME_ACCENT]?.takeIf { value -> value in setOf("moss", "clay", "sand", "slate") } ?: "moss" }
     val isProtectionEnabledFlow: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.PROTECTION_ENABLED] ?: true }
     val strictChangeDelayMinutesFlow: Flow<Int> = context.dataStore.data.map { it[PreferencesKeys.STRICT_CHANGE_DELAY_MINUTES] ?: 0 }
     val pendingChangeUnlockTimeFlow: Flow<Long> = context.dataStore.data.map { it[PreferencesKeys.PENDING_CHANGE_UNLOCK_TIME] ?: 0L }
@@ -109,7 +109,7 @@ class SettingsPreferences(private val context: Context) {
         context.dataStore.edit { it[PreferencesKeys.THEME_MODE] = mode.takeIf { value -> value in setOf("system", "light", "dark") } ?: "system" }
     }
     suspend fun setThemeAccent(accent: String) {
-        val safe = accent.takeIf { it in setOf("plum", "rose", "amber", "ocean") } ?: "plum"
+        val safe = accent.takeIf { it in setOf("plum", "rose", "amber", "ocean") } ?: "moss"
         context.dataStore.edit { it[PreferencesKeys.THEME_ACCENT] = safe }
     }
 
