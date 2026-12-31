@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: ["main", "fix/build-errors", "redesign/unslop-native-ui", "feature/habit-tracker-redesign", "feature/strict-blocker-2-3-refresh", "feature/strict-blocker-3-0-new-year", "feature/strict-blocker-3-1-productivity-suite"]
+    branches: ["main", "fix/build-errors", "redesign/unslop-native-ui", "feature/habit-tracker-redesign", "feature/strict-blocker-2-3-refresh", "feature/strict-blocker-3-0-new-year", "feature/strict-blocker-3-1-productivity-suite", "feature/strict-blocker-3-1-tablet-experience"]
   pull_request:
     branches: ["main", "redesign/unslop-native-ui", "feature/strict-blocker-3-0-new-year"]
   workflow_dispatch:
