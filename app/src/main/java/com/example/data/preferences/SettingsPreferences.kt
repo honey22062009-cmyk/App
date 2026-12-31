@@ -43,6 +43,7 @@ class SettingsPreferences(private val context: Context) {
         val FORCE_SAFESEARCH_ENABLED = booleanPreferencesKey("force_safesearch_enabled")
         val ADULT_BLOCKS_COUNT = intPreferencesKey("adult_blocks_count")
         val APP_GROUPS = stringSetPreferencesKey("app_groups")
+        val CUSTOM_BLOCKED_DOMAINS = stringSetPreferencesKey("custom_blocked_domains")
     }
 
     val themeModeFlow: Flow<String> = context.dataStore.data.map { it[PreferencesKeys.THEME_MODE] ?: "system" }
@@ -67,6 +68,7 @@ class SettingsPreferences(private val context: Context) {
     val isForceSafeSearchEnabledFlow: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.FORCE_SAFESEARCH_ENABLED] ?: true }
     val adultBlocksCountFlow: Flow<Int> = context.dataStore.data.map { it[PreferencesKeys.ADULT_BLOCKS_COUNT] ?: 0 }
     val appGroupsFlow: Flow<Set<String>> = context.dataStore.data.map { it[PreferencesKeys.APP_GROUPS] ?: emptySet() }
+    val customBlockedDomainsFlow: Flow<Set<String>> = context.dataStore.data.map { it[PreferencesKeys.CUSTOM_BLOCKED_DOMAINS] ?: emptySet() }
 
     suspend fun setProtectionEnabled(enabled: Boolean) {
         context.dataStore.edit { it[PreferencesKeys.PROTECTION_ENABLED] = enabled }
@@ -154,6 +156,12 @@ class SettingsPreferences(private val context: Context) {
     }
     suspend fun setAppGroups(groups: Set<String>) {
         context.dataStore.edit { it[PreferencesKeys.APP_GROUPS] = groups }
+    }
+    suspend fun setCustomBlockedDomains(domains: Set<String>) {
+        val normalized = domains.mapNotNull { com.example.core.evaluator.AdultContentEvaluator.normalizeCustomDomain(it) }
+            .toSet()
+            .take(100)
+        context.dataStore.edit { it[PreferencesKeys.CUSTOM_BLOCKED_DOMAINS] = normalized }
     }
     suspend fun incrementAdultBlocksCount() {
         context.dataStore.edit { p -> p[PreferencesKeys.ADULT_BLOCKS_COUNT] = (p[PreferencesKeys.ADULT_BLOCKS_COUNT] ?: 0) + 1 }
