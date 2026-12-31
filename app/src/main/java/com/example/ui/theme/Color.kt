@@ -2,31 +2,31 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Plum and rose accents remain brand colors; dark surfaces are neutral for AMOLED.
-val BrandPrimary = Color(0xFF7651C8)
-val BrandPrimaryDark = Color(0xFFD0B9FF)
-val BrandEmerald = Color(0xFFD16D8D)
-val BrandEmeraldDark = Color(0xFFF0A8BD)
-val BrandAmber = Color(0xFFB77832)
-val BrandCrimson = Color(0xFFD85E78)
+// Natural mineral, woodland and clay palette. The canvas stays AMOLED black in dark mode.
+val BrandPrimary = Color(0xFF536B4D)
+val BrandPrimaryDark = Color(0xFFB8C99A)
+val BrandEmerald = Color(0xFF587C68)
+val BrandEmeraldDark = Color(0xFFA8C8AF)
+val BrandAmber = Color(0xFFB98255)
+val BrandCrimson = Color(0xFFC56E62)
 
 val DarkBackground = Color(0xFF000000)
-val DarkSurface = Color(0xFF111111)
-val DarkSurfaceVariant = Color(0xFF1C1C1C)
-val DarkSurfaceBorder = Color(0xFF303030)
-val DarkOnBackground = Color(0xFFF5F5F5)
-val DarkOnSurface = Color(0xFFF5F5F5)
-val DarkOnSurfaceVariant = Color(0xFFBDBDBD)
-val DarkOutline = Color(0xFF858585)
+val DarkSurface = Color(0xFF141814)
+val DarkSurfaceVariant = Color(0xFF202720)
+val DarkSurfaceBorder = Color(0xFF303A31)
+val DarkOnBackground = Color(0xFFF0F1E9)
+val DarkOnSurface = Color(0xFFE9EDE4)
+val DarkOnSurfaceVariant = Color(0xFFADB7A9)
+val DarkOutline = Color(0xFF788474)
 
-val LightBackground = Color(0xFFF7F3FA)
-val LightSurface = Color(0xFFFFFCFF)
-val LightSurfaceVariant = Color(0xFFF0EAF6)
-val LightSurfaceBorder = Color(0xFFE1D8EB)
-val LightOnBackground = Color(0xFF261F31)
-val LightOnSurface = Color(0xFF261F31)
-val LightOnSurfaceVariant = Color(0xFF6F667B)
-val LightOutline = Color(0xFFAAA0B8)
+val LightBackground = Color(0xFFF1F0E8)
+val LightSurface = Color(0xFFFAF9F3)
+val LightSurfaceVariant = Color(0xFFE8E9DF)
+val LightSurfaceBorder = Color(0xFFD3D8CC)
+val LightOnBackground = Color(0xFF252B24)
+val LightOnSurface = Color(0xFF252B24)
+val LightOnSurfaceVariant = Color(0xFF667064)
+val LightOutline = Color(0xFF899486)
 
 // Compatibility aliases retained for older screens.
 val CyberCyan = BrandPrimary
