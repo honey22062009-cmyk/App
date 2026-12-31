@@ -79,6 +79,7 @@ fun SettingsScreen(
     val themeAccent by repository.settings.themeAccentFlow.collectAsState(initial = "plum")
     val profileName by repository.settings.profileNameFlow.collectAsState(initial = "")
     val isProtectionEnabled by repository.settings.isProtectionEnabledFlow.collectAsState(initial = true)
+    val smartFocusModeEnabled by repository.settings.smartFocusModeEnabledFlow.collectAsState(initial = false)
     val dailyGoal by repository.settings.focusDailyGoalFlow.collectAsState(initial = 120)
     val weeklyGoal by repository.settings.focusWeeklyGoalFlow.collectAsState(initial = 600)
     var editableName by remember(profileName) { mutableStateOf(profileName) }
@@ -219,6 +220,20 @@ fun SettingsScreen(
                         Text("Apply your saved app schedules.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = isProtectionEnabled, onCheckedChange = { enabled -> scope.launch { repository.settings.setProtectionEnabled(enabled) } })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Smart Focus Mode", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Temporarily block apps already managed in Apps while a focus timer is running. Pausing the timer pauses this rule.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = smartFocusModeEnabled,
+                        onCheckedChange = { enabled -> scope.launch { repository.settings.setSmartFocusModeEnabled(enabled) } }
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 Text("Daily focus target", style = MaterialTheme.typography.titleMedium)
