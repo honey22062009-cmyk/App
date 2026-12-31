@@ -337,29 +337,75 @@ fun FocusScreen() {
                 )
             }
 
-            FocusRoomPanel(
-                selectedSound = ambientSound,
-                volume = ambientVolume,
-                errorMessage = ambientError,
-                onSoundSelected = { ambientSound = it },
-                onVolumeChange = { ambientVolume = it }
-            )
-            ProgressPanel(
-                snapshot = snapshot,
-                todayIndex = todayIndex,
-                currentStreak = currentStreak,
-                dailyGoal = dailyGoal,
-                weeklyGoal = weeklyGoal,
-                modifier = Modifier.fillMaxWidth()
-            )
-            FocusHistoryPanel(
-                records = snapshot.historyRecords,
-                onExport = { csvLauncher.launch("strict-blocker-focus-history.csv") }
-            )
-            FocusInsightsPanel(
-                records = snapshot.historyRecords,
-                dailyHistory = snapshot.dailyFocusHistory
-            )
+            if (isWideLayout) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Box(Modifier.weight(1f)) {
+                        FocusRoomPanel(
+                            selectedSound = ambientSound,
+                            volume = ambientVolume,
+                            errorMessage = ambientError,
+                            onSoundSelected = { ambientSound = it },
+                            onVolumeChange = { ambientVolume = it }
+                        )
+                    }
+                    Box(Modifier.weight(1f)) {
+                        ProgressPanel(
+                            snapshot = snapshot,
+                            todayIndex = todayIndex,
+                            currentStreak = currentStreak,
+                            dailyGoal = dailyGoal,
+                            weeklyGoal = weeklyGoal,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Box(Modifier.weight(1f)) {
+                        FocusHistoryPanel(
+                            records = snapshot.historyRecords,
+                            onExport = { csvLauncher.launch("strict-blocker-focus-history.csv") }
+                        )
+                    }
+                    Box(Modifier.weight(1f)) {
+                        FocusInsightsPanel(
+                            records = snapshot.historyRecords,
+                            dailyHistory = snapshot.dailyFocusHistory
+                        )
+                    }
+                }
+            } else {
+                FocusRoomPanel(
+                    selectedSound = ambientSound,
+                    volume = ambientVolume,
+                    errorMessage = ambientError,
+                    onSoundSelected = { ambientSound = it },
+                    onVolumeChange = { ambientVolume = it }
+                )
+                ProgressPanel(
+                    snapshot = snapshot,
+                    todayIndex = todayIndex,
+                    currentStreak = currentStreak,
+                    dailyGoal = dailyGoal,
+                    weeklyGoal = weeklyGoal,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                FocusHistoryPanel(
+                    records = snapshot.historyRecords,
+                    onExport = { csvLauncher.launch("strict-blocker-focus-history.csv") }
+                )
+                FocusInsightsPanel(
+                    records = snapshot.historyRecords,
+                    dailyHistory = snapshot.dailyFocusHistory
+                )
+            }
         }
     }
 }
@@ -476,6 +522,8 @@ private fun TimerPanel(
     var customDuration by remember(snapshot.selectedMinutes) {
         mutableFloatStateOf(snapshot.selectedMinutes.toFloat())
     }
+    var showSessionSettings by remember { mutableStateOf(false) }
+
     AppSurface(
         modifier = modifier,
         shape = RoundedCornerShape(28.dp),
@@ -483,12 +531,12 @@ private fun TimerPanel(
         borderColor = MaterialTheme.colorScheme.outlineVariant
     ) {
         Column(
-            modifier = Modifier.padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    modifier = Modifier.size(46.dp).clip(RoundedCornerShape(15.dp))
+                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
@@ -510,56 +558,14 @@ private fun TimerPanel(
                     Text(
                         when {
                             onBreakStage -> "Rest your eyes, stand up and take a breather."
-                            justCompleted -> "Your completed time has been saved"
+                            justCompleted -> "Your completed time has been saved."
                             isRunning -> "Stay with one task. The timer is saved locally."
-                            isPaused -> "Pick up where you left off"
-                            else -> "A calm workspace for one thing at a time"
+                            isPaused -> "Pick up where you left off."
+                            else -> "One task, one timer, fewer distractions."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("YOUR TASK", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                OutlinedTextField(
-                    value = snapshot.selectedTask,
-                    onValueChange = onTaskChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    placeholder = { Text("e.g. Biology · Human Physiology") },
-                    enabled = !isRunning && !isPaused && !onBreakStage,
-                    shape = RoundedCornerShape(16.dp)
-                )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf("Study", "Revision", "Practice", "Reading", "Planning").forEach { category ->
-                        FilterChip(
-                            selected = snapshot.activityCategory == category,
-                            onClick = { onCategoryChange(category) },
-                            enabled = !isRunning && !isPaused && !onBreakStage,
-                            label = { Text(category) }
-                        )
-                    }
-                }
-                if (snapshot.recentTasks.isNotEmpty()) {
-                    Text("RECENT TASKS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        snapshot.recentTasks.forEach { task ->
-                            FilterChip(
-                                selected = snapshot.selectedTask == task,
-                                onClick = { onRecentTask(task) },
-                                enabled = !isRunning && !isPaused && !onBreakStage,
-                                label = { Text(task, maxLines = 1) }
-                            )
-                        }
-                    }
                 }
             }
 
@@ -576,11 +582,22 @@ private fun TimerPanel(
                 compact = false
             )
 
+            OutlinedTextField(
+                value = snapshot.selectedTask,
+                onValueChange = onTaskChange,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Your task") },
+                placeholder = { Text("e.g. Biology · Human Physiology") },
+                enabled = !isRunning && !isPaused && !onBreakStage,
+                shape = RoundedCornerShape(16.dp)
+            )
+
             if (!isRunning && !isPaused && !onBreakStage) {
-                Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                    Text("FOCUS PRESETS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("QUICK PRESETS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         focusPresets.forEach { preset ->
@@ -589,52 +606,145 @@ private fun TimerPanel(
                                     snapshot.breakMinutes == preset.breakMinutes &&
                                     snapshot.autoBreakEnabled == preset.cycles,
                                 onClick = { onPresetSelect(preset) },
-                                label = { Text("${preset.title} · ${preset.focusMinutes}/${preset.breakMinutes}") }
+                                label = { Text("${preset.title} · ${preset.focusMinutes}m") }
                             )
                         }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("SESSION LENGTH", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.weight(1f))
-                        Text("${snapshot.selectedMinutes} minutes", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(15, 25, 45, 60, 90).forEach { value ->
-                            FilterChip(
-                                selected = snapshot.selectedMinutes == value,
-                                onClick = { onSelectMinutes(value) },
-                                label = { Text("${value} min") }
-                            )
+                }
+            }
+
+            when {
+                isRunning -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = onPause, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(16.dp)) {
+                            Icon(Icons.Default.Pause, contentDescription = null)
+                            Spacer(Modifier.width(7.dp))
+                            Text("Pause")
+                        }
+                        OutlinedButton(onClick = onReset, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(16.dp)) {
+                            Icon(Icons.Default.Replay, contentDescription = null)
+                            Spacer(Modifier.width(7.dp))
+                            Text("End session")
                         }
                     }
-                    Text("Custom duration: ${snapshot.selectedMinutes} min", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Slider(
-                        value = customDuration,
-                        onValueChange = { customDuration = it },
-                        onValueChangeFinished = { onSelectMinutes(customDuration.toInt().coerceIn(5, 120)) },
-                        valueRange = 5f..120f
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Automatic break cycle", style = MaterialTheme.typography.titleSmall)
-                            Text("Start a break when a focus session ends.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                isPaused -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = onResume, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(16.dp)) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.width(7.dp))
+                            Text("Resume")
                         }
-                        Switch(checked = snapshot.autoBreakEnabled, onCheckedChange = onAutoBreakChange)
+                        OutlinedButton(onClick = onReset, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(16.dp)) {
+                            Text("End session")
+                        }
                     }
+                }
+                else -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = onStart,
+                            modifier = Modifier.weight(1.25f).height(56.dp),
+                            shape = RoundedCornerShape(17.dp)
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Start focus")
+                        }
+                        OutlinedButton(
+                            onClick = onStartBreak,
+                            modifier = Modifier.weight(0.85f).height(56.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        ) { Text("Take a break") }
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = { showSessionSettings = !showSessionSettings },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (showSessionSettings) "Hide session settings" else "Session settings and options")
+            }
+
+            if (showSessionSettings) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("ACTIVITY CATEGORY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-                        listOf(3, 5, 10, 15).forEach { value ->
+                        listOf("Study", "Revision", "Practice", "Reading", "Planning").forEach { category ->
                             FilterChip(
-                                selected = snapshot.breakMinutes == value,
-                                onClick = { onBreakMinutes(value) },
-                                enabled = snapshot.autoBreakEnabled,
-                                label = { Text("${value}m break") }
+                                selected = snapshot.activityCategory == category,
+                                onClick = { onCategoryChange(category) },
+                                enabled = !isRunning && !isPaused && !onBreakStage,
+                                label = { Text(category) }
                             )
+                        }
+                    }
+                    if (snapshot.recentTasks.isNotEmpty()) {
+                        Text("RECENT TASKS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            snapshot.recentTasks.forEach { task ->
+                                FilterChip(
+                                    selected = snapshot.selectedTask == task,
+                                    onClick = { onRecentTask(task) },
+                                    enabled = !isRunning && !isPaused && !onBreakStage,
+                                    label = { Text(task, maxLines = 1) }
+                                )
+                            }
+                        }
+                    }
+                    if (!isRunning && !isPaused && !onBreakStage) {
+                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("SESSION LENGTH", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.weight(1f))
+                                Text("${snapshot.selectedMinutes} minutes", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(15, 25, 45, 60, 90).forEach { value ->
+                                    FilterChip(
+                                        selected = snapshot.selectedMinutes == value,
+                                        onClick = { onSelectMinutes(value) },
+                                        label = { Text("${value} min") }
+                                    )
+                                }
+                            }
+                            Text("Custom duration: ${snapshot.selectedMinutes} min", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Slider(
+                                value = customDuration,
+                                onValueChange = { customDuration = it },
+                                onValueChangeFinished = { onSelectMinutes(customDuration.toInt().coerceIn(5, 120)) },
+                                valueRange = 5f..120f
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Automatic break cycle", style = MaterialTheme.typography.titleSmall)
+                                    Text("Start a break when a focus session ends.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Switch(checked = snapshot.autoBreakEnabled, onCheckedChange = onAutoBreakChange)
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                listOf(3, 5, 10, 15).forEach { value ->
+                                    FilterChip(
+                                        selected = snapshot.breakMinutes == value,
+                                        onClick = { onBreakMinutes(value) },
+                                        enabled = snapshot.autoBreakEnabled,
+                                        label = { Text("${value}m break") }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -646,10 +756,7 @@ private fun TimerPanel(
                     shape = RoundedCornerShape(15.dp),
                     color = MaterialTheme.colorScheme.tertiaryContainer
                 ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
                         Spacer(Modifier.width(9.dp))
                         Text(
@@ -657,49 +764,6 @@ private fun TimerPanel(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onTertiaryContainer
                         )
-                    }
-                }
-            }
-
-            when {
-                isRunning -> {
-                    Button(onClick = onPause, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp)) {
-                        Icon(Icons.Default.Pause, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Pause session")
-                    }
-                    OutlinedButton(onClick = onReset, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                        Icon(Icons.Default.Replay, contentDescription = null)
-                        Spacer(Modifier.width(7.dp))
-                        Text("End session")
-                    }
-                }
-                isPaused -> {
-                    Button(onClick = onResume, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp)) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Resume session")
-                    }
-                    OutlinedButton(onClick = onReset, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                        Text("End session")
-                    }
-                }
-                else -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = onStart,
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                        shape = RoundedCornerShape(17.dp)
-                    ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.width(9.dp))
-                        Text("Start focus session", style = MaterialTheme.typography.titleMedium)
-                    }
-                    OutlinedButton(
-                        onClick = onStartBreak,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp)
-                    ) { Text("Start a break now") }
                     }
                 }
             }
