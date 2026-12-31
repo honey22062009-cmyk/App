@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import com.example.core.system.PermissionHelper
 import com.example.data.repository.AppBlockerRepository
 import com.example.data.preferences.PersonalProgressPreferences
+import com.example.data.preferences.FocusSessionPreferences
+import com.example.data.preferences.FocusSessionSnapshot
 import com.example.data.preferences.PersonalProgressSnapshot
 import com.example.data.repository.NextTransitionInfo
 import com.example.ui.components.AppIconImage
@@ -65,6 +67,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
+import java.time.LocalDate
 import java.util.Locale
 
 @Composable
@@ -83,6 +86,10 @@ fun DashboardScreen(
     val progressSnapshot by remember(context) {
         PersonalProgressPreferences(context.applicationContext).snapshotFlow
     }.collectAsState(initial = PersonalProgressSnapshot())
+    val focusSnapshot by remember(context) {
+        FocusSessionPreferences(context.applicationContext).snapshotFlow
+    }.collectAsState(initial = FocusSessionSnapshot())
+    val todayFocusMinutes = focusSnapshot.dailyFocusHistory[LocalDate.now().toEpochDay()] ?: 0
     val isProtectionEnabled by repository.settings.isProtectionEnabledFlow.collectAsState(initial = true)
     val isAdultProtectionEnabled by repository.settings.isAdultProtectionEnabledFlow.collectAsState(initial = true)
     val adultBlocksCount by repository.settings.adultBlocksCountFlow.collectAsState(initial = 0)
@@ -148,6 +155,16 @@ fun DashboardScreen(
                     currentStreak = progressSnapshot.currentStreak,
                     bestStreak = progressSnapshot.bestStreak,
                     onClick = onNavigateToProgress
+                )
+            }
+
+            item {
+                FocusOverviewPanel(
+                    modifier = Modifier.width(contentWidth).fillMaxWidth(),
+                    todayMinutes = todayFocusMinutes,
+                    weekMinutes = focusSnapshot.weeklyFocusMinutes,
+                    completedSessions = focusSnapshot.completedSessions,
+                    onClick = onNavigateToFocus
                 )
             }
 
@@ -450,6 +467,41 @@ private fun InfoLine(
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.bodyMedium)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun FocusOverviewPanel(
+    modifier: Modifier,
+    todayMinutes: Int,
+    weekMinutes: Int,
+    completedSessions: Int,
+    onClick: () -> Unit
+) {
+    AppSurface(
+        modifier = modifier,
+        shape = RoundedCornerShape(22.dp),
+        backgroundColor = MaterialTheme.colorScheme.surface,
+        borderColor = MaterialTheme.colorScheme.outlineVariant,
+        onClick = onClick
+    ) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("FOCUS AT A GLANCE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    Text("Your study momentum", style = MaterialTheme.typography.titleLarge)
+                }
+                Icon(Icons.Default.Timer, contentDescription = "Open focus", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                MetricPanel(Modifier.weight(1f), todayMinutes.toString(), "Minutes today")
+                Spacer(Modifier.width(9.dp))
+                MetricPanel(Modifier.weight(1f), weekMinutes.toString(), "Minutes this week")
+                Spacer(Modifier.width(9.dp))
+                MetricPanel(Modifier.weight(1f), completedSessions.toString(), "Sessions")
+            }
+            Text("Tap to open your timer, saved tasks and focus history.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
