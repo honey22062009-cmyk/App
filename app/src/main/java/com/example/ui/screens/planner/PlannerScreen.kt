@@ -62,6 +62,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.max
@@ -137,9 +138,16 @@ fun PlannerScreen(onNavigateToFocus: () -> Unit) {
 
     val today = LocalDate.now()
     val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
-    val lastSevenDayMinutes = focusSnapshot.dailyFocusHistory
-        .filterKeys { it in today.toEpochDay() - 6..today.toEpochDay() }
+    val todayEpochDay = today.toEpochDay()
+    val currentWeekFocusMinutes = focusSnapshot.dailyFocusHistory
+        .filterKeys { it in weekStart.toEpochDay()..todayEpochDay }
         .values.sum()
+    val completedFocusSessionsThisWeek = FocusReportCalculator.countCompletedSessions(
+        records = focusSnapshot.historyRecords,
+        startDateInclusive = weekStart,
+        endDateExclusive = today.plusDays(1),
+        zoneId = ZoneId.systemDefault()
+    )
     val completedTaskCount = plannerSnapshot.tasks.count { it.isCompleted }
     val pendingTasks = plannerSnapshot.tasks.filterNot { it.isCompleted }
         .sortedWith(compareByDescending<com.example.data.preferences.PlannerTask> { it.priority }.thenBy { it.createdAtMillis })
@@ -178,7 +186,7 @@ fun PlannerScreen(onNavigateToFocus: () -> Unit) {
                 SummaryCard(
                     modifier = Modifier.weight(1f),
                     label = "Focus this week",
-                    value = formatMinutes(lastSevenDayMinutes)
+                    value = formatMinutes(currentWeekFocusMinutes)
                 )
             }
         }
@@ -398,7 +406,7 @@ fun PlannerScreen(onNavigateToFocus: () -> Unit) {
                 title = "Productivity intelligence",
                 subtitle = "A summary of the activity recorded on this device."
             ) {
-                InsightRow("Focus time this week", formatMinutes(lastSevenDayMinutes))
+                InsightRow("Focus time this week", formatMinutes(currentWeekFocusMinutes))
                 InsightRow("Total recorded focus", formatMinutes(focusSnapshot.totalFocusMinutes))
                 InsightRow("Completed focus sessions", focusSnapshot.completedSessions.toString())
                 InsightRow("Current focus streak", "${focusSnapshot.currentStreak} days")
@@ -469,8 +477,8 @@ fun PlannerScreen(onNavigateToFocus: () -> Unit) {
             ) {
                 val report = buildWeeklyReport(
                     weekStart = weekStart.toString(),
-                    focusMinutes = lastSevenDayMinutes,
-                    completedSessions = focusSnapshot.completedSessions,
+                    focusMinutes = currentWeekFocusMinutes,
+                    completedSessions = completedFocusSessionsThisWeek,
                     completedTasks = completedTaskCount,
                     plannedTasks = plannerSnapshot.tasks.size,
                     timetableBlocks = plannerSnapshot.timetable.size
@@ -586,7 +594,7 @@ private fun buildWeeklyReport(
     appendLine("STRICT BLOCKER · WEEKLY REPORT")
     appendLine("Week beginning: $weekStart")
     appendLine("Focus time this week: ${formatMinutes(focusMinutes)}")
-    appendLine("Completed focus sessions (all time): $completedSessions")
+    appendLine("Completed focus sessions this week: $completedSessions")
     appendLine("Planner tasks completed: $completedTasks / $plannedTasks")
     appendLine("Recurring timetable blocks: $timetableBlocks")
     appendLine()

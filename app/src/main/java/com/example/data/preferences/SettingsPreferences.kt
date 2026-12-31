@@ -163,9 +163,11 @@ class SettingsPreferences(private val context: Context) {
         context.dataStore.edit { it[PreferencesKeys.APP_GROUPS] = groups }
     }
     suspend fun setCustomBlockedDomains(domains: Set<String>) {
-        val normalized = domains.mapNotNull { com.example.core.evaluator.AdultContentEvaluator.normalizeCustomDomain(it) }
-            .toSet()
+        val normalized = domains.asSequence()
+            .mapNotNull { com.example.core.evaluator.AdultContentEvaluator.normalizeCustomDomain(it) }
+            .distinct()
             .take(100)
+            .toSet()
         context.dataStore.edit { it[PreferencesKeys.CUSTOM_BLOCKED_DOMAINS] = normalized }
     }
     suspend fun incrementAdultBlocksCount() {
