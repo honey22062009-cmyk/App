@@ -1,6 +1,7 @@
 package com.example.ui.screens.planner
 
 import android.content.Intent
+import android.app.usage.UsageStatsManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +34,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -50,7 +52,10 @@ import com.example.data.preferences.FocusSessionPreferences
 import com.example.data.preferences.FocusSessionSnapshot
 import com.example.data.preferences.PlannerPreferences
 import com.example.data.preferences.PlannerSnapshot
+import com.example.core.system.PermissionHelper
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -75,6 +80,49 @@ fun PlannerScreen(onNavigateToFocus: () -> Unit) {
     var durationText by remember { mutableStateOf("50") }
     var timetableCategory by remember { mutableStateOf("Study") }
     var inputError by remember { mutableStateOf<String?>(null) }
+
+    var usageAccessGranted by remember { mutableStateOf(PermissionHelper.isUsageAccessGranted(context)) }
+    var appUsageRows by remember { mutableStateOf<List<Pair<String, Long>>>(emptyList()) }
+    var usageLoading by remember { mutableStateOf(false) }
+
+    suspend fun refreshUsage() {
+        usageAccessGranted = PermissionHelper.isUsageAccessGranted(context)
+        if (!usageAccessGranted) {
+            appUsageRows = emptyList()
+            return
+        }
+        usageLoading = true
+        appUsageRows = withContext(Dispatchers.IO) {
+            runCatching {
+                val manager = context.getSystemService(android.content.Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+                if (manager == null) emptyList()
+                else {
+                    val end = System.currentTimeMillis()
+                    val start = end - 7L * 24L * 60L * 60L * 1000L
+                    manager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, start, end)
+                        .orEmpty()
+                        .groupBy { it.packageName }
+                        .mapValues { (_, records) -> records.sumOf { it.totalTimeInForeground.coerceAtLeast(0L) } }
+                        .filterValues { it > 0L }
+                        .entries
+                        .sortedByDescending { it.value }
+                        .take(5)
+                        .map { entry ->
+                            val label = runCatching {
+                                val info = context.packageManager.getApplicationInfo(entry.key, 0)
+                                context.packageManager.getApplicationLabel(info).toString()
+                            }.getOrDefault(entry.key)
+                            label to entry.value
+                        }
+                }
+            }.getOrDefault(emptyList())
+        }
+        usageLoading = false
+    }
+
+    LaunchedEffect(context) {
+        refreshUsage()
+    }
 
     val today = LocalDate.now()
     val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
@@ -352,6 +400,39 @@ fun PlannerScreen(onNavigateToFocus: () -> Unit) {
             }
         }
 
+
+        item {
+            SectionCard(
+                title = "App usage insights",
+                subtitle = "Top apps by foreground time over the last seven days. This information stays on this device."
+            ) {
+                if (!usageAccessGranted) {
+                    Text(
+                        "Android Usage Access is required to show app-time summaries. No usage data is read until you grant that permission.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = { PermissionHelper.openUsageAccessSettings(context) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Open Usage Access settings") }
+                } else {
+                    if (appUsageRows.isEmpty()) {
+                        EmptyHint("No app usage records are available for the last seven days yet.")
+                    } else {
+                        appUsageRows.forEach { (appName, millis) ->
+                            InsightRow(appName, formatDuration(millis))
+                        }
+                    }
+                    OutlinedButton(
+                        enabled = !usageLoading,
+                        onClick = { scope.launch { refreshUsage() } },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (usageLoading) "Refreshing…" else "Refresh usage data") }
+                }
+            }
+        }
+
         item {
             val taskMilestone = completedTaskCount >= 1
             val fiveTasks = completedTaskCount >= 5
@@ -471,6 +552,13 @@ private fun AchievementRow(title: String, description: String, earned: Boolean) 
 @Composable
 private fun EmptyHint(message: String) {
     Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+private fun formatDuration(millis: Long): String {
+    val totalMinutes = millis / 60_000L
+    val hours = totalMinutes / 60L
+    val minutes = totalMinutes % 60L
+    return if (hours > 0L) "${hours}h ${minutes}m" else "${minutes}m"
 }
 
 private fun formatMinutes(minutes: Int): String =
