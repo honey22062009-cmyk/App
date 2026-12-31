@@ -101,6 +101,13 @@ fun FocusScreen() {
                 val csv = buildFocusCsv(snapshot.historyRecords)
                 context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(csv) }
                     ?: error("Could not open the selected file.")
+                android.widget.Toast.makeText(context, "Focus history exported.", android.widget.Toast.LENGTH_SHORT).show()
+            }.onFailure { error ->
+                android.widget.Toast.makeText(
+                    context,
+                    "Could not export focus history: ${error.message ?: "unknown error"}",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
             }
         }
     }
@@ -297,7 +304,10 @@ fun FocusScreen() {
                 records = snapshot.historyRecords,
                 onExport = { csvLauncher.launch("strict-blocker-focus-history.csv") }
             )
-            FocusInsightsPanel(records = snapshot.historyRecords)
+            FocusInsightsPanel(
+                records = snapshot.historyRecords,
+                dailyHistory = snapshot.dailyFocusHistory
+            )
         }
     }
 }
@@ -871,8 +881,12 @@ private fun FocusHistoryPanel(
 }
 
 @Composable
-private fun FocusInsightsPanel(records: List<FocusHistoryRecord>) {
+private fun FocusInsightsPanel(
+    records: List<FocusHistoryRecord>,
+    dailyHistory: Map<Long, Int>
+) {
     val completed = records.filter { it.completed }
+    val bestDay = dailyHistory.maxByOrNull { it.value }
     val interrupted = records.size - completed.size
     val totalMinutes = records.sumOf { it.actualMinutes }
     val averageMinutes = if (completed.isEmpty()) 0 else completed.map { it.actualMinutes }.average().toInt()
@@ -893,6 +907,13 @@ private fun FocusInsightsPanel(records: List<FocusHistoryRecord>) {
                 FocusMetric("Completed", completed.size.toString())
                 FocusMetric("Interrupted", interrupted.toString())
                 FocusMetric("Average", "$averageMinutes min")
+            }
+            if (bestDay != null && bestDay.value > 0) {
+                Text(
+                    "Best focus day: ${LocalDate.ofEpochDay(bestDay.key)} · ${bestDay.value} minutes",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
             if (categoryTotals.isNotEmpty()) {
                 Text("Time by category", style = MaterialTheme.typography.titleSmall)
