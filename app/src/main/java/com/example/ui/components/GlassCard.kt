@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -99,10 +100,35 @@ fun AppSurface(
     backgroundColor: Color = MaterialTheme.colorScheme.surface,
     borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     borderWidth: Dp = 1.dp,
-    elevation: Dp = 0.dp,
+    elevation: Dp = 1.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
+    val dark = GlassDefaults.isDarkTheme()
+    val materialLayer = Modifier.drawWithContent {
+        // Restrained PBR-inspired response: broad, soft highlights and a shaded lower edge.
+        // No blur or neon glow; the surface reads as matte ceramic, stone or coated metal.
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = if (dark) {
+                    listOf(Color.White.copy(alpha = 0.045f), Color.Transparent, Color.Black.copy(alpha = 0.10f))
+                } else {
+                    listOf(Color.White.copy(alpha = 0.58f), Color.Transparent, Color(0xFF4D5848).copy(alpha = 0.035f))
+                }
+            )
+        )
+        drawLine(
+            color = if (dark) Color.White.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.82f),
+            start = androidx.compose.ui.geometry.Offset(14.dp.toPx(), 0f),
+            end = androidx.compose.ui.geometry.Offset(size.width - 14.dp.toPx(), 0f),
+            strokeWidth = 1.dp.toPx()
+        )
+        drawContent()
+    }
+
+    val surfaceContent: @Composable () -> Unit = {
+        Box(modifier = materialLayer) { content() }
+    }
     if (onClick != null) {
         Surface(
             onClick = onClick,
@@ -111,10 +137,9 @@ fun AppSurface(
             color = backgroundColor,
             tonalElevation = elevation,
             shadowElevation = elevation,
-            border = BorderStroke(borderWidth, borderColor)
-        ) {
-            content()
-        }
+            border = BorderStroke(borderWidth, borderColor),
+            content = surfaceContent
+        )
     } else {
         Surface(
             modifier = modifier,
@@ -122,10 +147,9 @@ fun AppSurface(
             color = backgroundColor,
             tonalElevation = elevation,
             shadowElevation = elevation,
-            border = BorderStroke(borderWidth, borderColor)
-        ) {
-            content()
-        }
+            border = BorderStroke(borderWidth, borderColor),
+            content = surfaceContent
+        )
     }
 }
 
@@ -143,7 +167,7 @@ fun GlassCard(
     backgroundColor: Color? = null,
     blurRadius: Dp? = null,
     specularHighlight: Boolean = false,
-    elevation: Dp = 0.dp,
+    elevation: Dp = 1.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
@@ -154,17 +178,16 @@ fun GlassCard(
         customBlur = blurRadius,
         borderWidth = borderWidth
     )
-
-    val base = modifier
-        .clip(shape)
-        .border(spec.borderWidth, borderColor ?: MaterialTheme.colorScheme.outlineVariant, shape)
-        .background(spec.backgroundColor, shape)
-
-    Box(
-        modifier = if (onClick != null) base.clickable(onClick = onClick) else base
-    ) {
-        content()
-    }
+    AppSurface(
+        modifier = modifier,
+        shape = shape,
+        backgroundColor = spec.backgroundColor,
+        borderColor = borderColor ?: MaterialTheme.colorScheme.outlineVariant,
+        borderWidth = borderWidth,
+        elevation = elevation,
+        onClick = onClick,
+        content = content
+    )
 }
 
 @Composable
