@@ -109,7 +109,7 @@ class SettingsPreferences(private val context: Context) {
         context.dataStore.edit { it[PreferencesKeys.THEME_MODE] = mode.takeIf { value -> value in setOf("system", "light", "dark") } ?: "system" }
     }
     suspend fun setThemeAccent(accent: String) {
-        val safe = accent.takeIf { it in setOf("plum", "rose", "amber", "ocean") } ?: "moss"
+        val safe = accent.takeIf { it in setOf("moss", "clay", "sand", "slate") } ?: "moss"
         context.dataStore.edit { it[PreferencesKeys.THEME_ACCENT] = safe }
     }
 
