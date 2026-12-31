@@ -92,8 +92,8 @@ class FocusSessionPreferences(private val context: Context) {
             breakMinutes = (p[Keys.BREAK_MINUTES] ?: 5).coerceIn(1, 30),
             autoBreakEnabled = p[Keys.AUTO_BREAK_ENABLED] ?: false,
             timerStage = p[Keys.TIMER_STAGE]?.takeIf { it == "FOCUS" || it == "BREAK" } ?: "FOCUS",
-            recentTasks = parseRecentTasks(p[Keys.RECENT_TASKS] ?: ""),
-            historyRecords = parseHistory(p[Keys.SESSION_HISTORY] ?: ""),
+            recentTasks = FocusHistoryCodec.parseRecentTasks(p[Keys.RECENT_TASKS] ?: ""),
+            historyRecords = FocusHistoryCodec.parseHistory(p[Keys.SESSION_HISTORY] ?: ""),
             dailyFocusHistory = dailyTotals
         )
     }
@@ -196,7 +196,7 @@ class FocusSessionPreferences(private val context: Context) {
                 .filterNot { it.equals(clean, ignoreCase = true) }
                 .toMutableList()
             recent.add(0, clean)
-            p[Keys.RECENT_TASKS] = encodeRecentTasks(recent.take(8))
+            p[Keys.RECENT_TASKS] = FocusHistoryCodec.encodeRecentTasks(recent.take(8))
             p[Keys.SELECTED_TASK] = clean
         }
     }
@@ -247,6 +247,11 @@ class FocusSessionPreferences(private val context: Context) {
 
     suspend fun stopSession() {
         val now = System.currentTimeMillis()
+        val current = snapshotFlow.first()
+        if (current.endAtMillis > 0L && now >= current.endAtMillis && current.timerStage == "FOCUS") {
+            completeIfElapsed()
+            return
+        }
         context.focusDataStore.edit { p ->
             val stage = p[Keys.TIMER_STAGE] ?: "FOCUS"
             val endAt = p[Keys.END_AT] ?: 0L
@@ -266,7 +271,7 @@ class FocusSessionPreferences(private val context: Context) {
                 )
                 val history = parseHistory(p[Keys.SESSION_HISTORY] ?: "")
                 if (elapsedMinutes > 0) {
-                    p[Keys.SESSION_HISTORY] = encodeHistory((history + record).takeLast(180))
+                    p[Keys.SESSION_HISTORY] = FocusHistoryCodec.encodeHistory((history + record).takeLast(180))
                 }
             }
             p[Keys.END_AT] = 0L
@@ -353,36 +358,4 @@ class FocusSessionPreferences(private val context: Context) {
         }
     }
 
-    private fun parseRecentTasks(value: String): List<String> =
-        value.split(",").mapNotNull { encoded ->
-            if (encoded.isBlank()) return@mapNotNull null
-            runCatching {
-                String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8)
-            }.getOrNull()?.takeIf { it.isNotBlank() }
-        }.distinctBy { it.lowercase() }.take(8)
-
-    private fun encodeRecentTasks(tasks: List<String>): String =
-        tasks.distinctBy { it.lowercase() }.take(8).joinToString(",") {
-            Base64.getUrlEncoder().withoutPadding().encodeToString(it.toByteArray(StandardCharsets.UTF_8))
-        }
-
-    private fun parseHistory(value: String): List<FocusHistoryRecord> =
-        value.split(";").mapNotNull { raw ->
-            val parts = raw.split("|", limit = 6)
-            if (parts.size != 6) return@mapNotNull null
-            val start = parts[0].toLongOrNull() ?: return@mapNotNull null
-            val planned = parts[1].toIntOrNull()?.coerceIn(1, 120) ?: return@mapNotNull null
-            val actual = parts[2].toIntOrNull()?.coerceIn(0, 120) ?: return@mapNotNull null
-            val completed = parts[3] == "1"
-            val category = runCatching { String(Base64.getUrlDecoder().decode(parts[4]), StandardCharsets.UTF_8) }.getOrDefault("Study")
-            val task = runCatching { String(Base64.getUrlDecoder().decode(parts[5]), StandardCharsets.UTF_8) }.getOrDefault("")
-            FocusHistoryRecord(start, planned, actual, completed, category, task)
-        }.takeLast(180)
-
-    private fun encodeHistory(records: List<FocusHistoryRecord>): String =
-        records.takeLast(180).joinToString(";") { record ->
-            val category = Base64.getUrlEncoder().withoutPadding().encodeToString(record.category.toByteArray(StandardCharsets.UTF_8))
-            val task = Base64.getUrlEncoder().withoutPadding().encodeToString(record.task.toByteArray(StandardCharsets.UTF_8))
-            "${record.startedAtMillis}|${record.plannedMinutes}|${record.actualMinutes}|${if (record.completed) 1 else 0}|$category|$task"
-        }
 }
