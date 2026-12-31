@@ -1,5 +1,6 @@
 package com.example
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.system.PermissionHelper
+import com.example.core.system.BiometricAuthenticator
 import com.example.data.repository.AppBlockerRepository
 import com.example.data.preferences.LocalProfileAuthStore
 import com.example.data.preferences.PersonalProgressPreferences
@@ -70,6 +72,7 @@ import com.example.ui.screens.apps.AppsScreen
 import com.example.ui.screens.dashboard.DashboardScreen
 import com.example.ui.screens.focus.FocusScreen
 import com.example.ui.screens.progress.ProgressScreen
+import com.example.ui.screens.planner.PlannerScreen
 import com.example.ui.screens.onboarding.AppTourDialog
 import com.example.ui.screens.onboarding.LocalProfileGateScreen
 import com.example.ui.screens.legal.LegalComplianceScreen
@@ -85,17 +88,20 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_TARGET_PACKAGE = "extra_target_package"
+        const val ACTION_OPEN_FOCUS = "com.aistudio.strictblocker.action.OPEN_FOCUS"
     }
 
     // Compose observes this state, so a new intent sent to an existing Activity
     // updates the requested destination instead of being silently ignored.
     private var targetPackage by mutableStateOf<String?>(null)
+    private var openFocusRequested by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
         targetPackage = intent?.getStringExtra(EXTRA_TARGET_PACKAGE)
+        openFocusRequested = intent?.action == ACTION_OPEN_FOCUS
 
         setContent {
             val context = LocalContext.current
@@ -104,6 +110,7 @@ class MainActivity : ComponentActivity() {
                     ?: AppBlockerRepository(context)
             }
             val themeMode by repository.settings.themeModeFlow.collectAsState(initial = "system")
+            val themeAccent by repository.settings.themeAccentFlow.collectAsState(initial = "plum")
             val systemDark = isSystemInDarkTheme()
             val isDark = when (themeMode) {
                 "light" -> false
@@ -111,10 +118,11 @@ class MainActivity : ComponentActivity() {
                 else -> systemDark
             }
 
-            StrictBlockerTheme(darkTheme = isDark) {
+            StrictBlockerTheme(darkTheme = isDark, accent = themeAccent) {
                 MainAppContent(
                     repository = repository,
-                    initialTargetPackage = targetPackage
+                    initialTargetPackage = targetPackage,
+                    initialOpenFocus = openFocusRequested
                 )
             }
         }
@@ -128,13 +136,17 @@ class MainActivity : ComponentActivity() {
         if (intent.hasExtra(EXTRA_TARGET_PACKAGE)) {
             targetPackage = intent.getStringExtra(EXTRA_TARGET_PACKAGE)
         }
+        if (intent.action == ACTION_OPEN_FOCUS) {
+            openFocusRequested = true
+        }
     }
 }
 
 @Composable
 fun MainAppContent(
     repository: AppBlockerRepository,
-    initialTargetPackage: String?
+    initialTargetPackage: String?,
+    initialOpenFocus: Boolean = false
 ) {
     var isSplashVisible by remember { mutableStateOf(true) }
 
@@ -142,7 +154,7 @@ fun MainAppContent(
         SplashScreen(onSplashComplete = { isSplashVisible = false })
     } else {
         LocalProfileEntryGate(repository = repository) {
-            MainAppScaffold(repository = repository, initialTargetPackage = initialTargetPackage)
+            MainAppScaffold(repository = repository, initialTargetPackage = initialTargetPackage, initialOpenFocus = initialOpenFocus)
         }
     }
 }
@@ -159,11 +171,13 @@ private fun LocalProfileEntryGate(
     val scope = rememberCoroutineScope()
     var savedName by remember { mutableStateOf("") }
     var hasPin by remember { mutableStateOf(false) }
+    var biometricEnabled by remember { mutableStateOf(false) }
     var isReady by remember { mutableStateOf(false) }
     var isAuthenticated by remember { mutableStateOf(false) }
 
     LaunchedEffect(repository) {
         hasPin = authStore.hasPin()
+        biometricEnabled = authStore.isBiometricEnabled()
         savedName = repository.settings.profileNameFlow.first()
         val storedProfile = localUsers.profileFlow.first()
         if (savedName.isBlank()) savedName = storedProfile?.displayName.orEmpty()
@@ -181,6 +195,36 @@ private fun LocalProfileEntryGate(
         !isAuthenticated -> LocalProfileGateScreen(
             existingName = savedName,
             hasPin = hasPin,
+            biometricEnabled = biometricEnabled,
+            onBiometricUnlock = {
+                val activity = context as? Activity
+                if (activity == null) {
+                    android.widget.Toast.makeText(
+                        context,
+                        "Biometric unlock is unavailable here. Use your app PIN.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    BiometricAuthenticator.authenticate(
+                        activity = activity,
+                        title = "Unlock Strict Blocker",
+                        subtitle = "Verify your identity to open your local profile.",
+                        onSuccess = {
+                            scope.launch {
+                                localUsers.markSignedIn()
+                                isAuthenticated = true
+                            }
+                        },
+                        onError = { reason ->
+                            android.widget.Toast.makeText(
+                                context,
+                                reason,
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    )
+                }
+            },
             onCreateProfile = { name, pin ->
                 authStore.savePin(pin)
                 scope.launch {
@@ -210,7 +254,8 @@ private fun LocalProfileEntryGate(
 @Composable
 fun MainAppScaffold(
     repository: AppBlockerRepository,
-    initialTargetPackage: String?
+    initialTargetPackage: String?,
+    initialOpenFocus: Boolean = false
 ) {
     var currentScreen by remember {
         mutableStateOf<Screen>(
@@ -229,7 +274,7 @@ fun MainAppScaffold(
     // Resolve persisted onboarding before exposing navigation. A schedule deep link
     // remains the highest-priority destination.
     val context = LocalContext.current
-    LaunchedEffect(repository, initialTargetPackage) {
+    LaunchedEffect(repository, initialTargetPackage, initialOpenFocus) {
         val onboardingCompleted = repository.settings.isOnboardingCompletedFlow.first()
         val requiredPermissionsGranted = PermissionHelper.hasRequiredProtectionPermissions(context)
         if (!requiredPermissionsGranted || !onboardingCompleted) {
@@ -237,6 +282,8 @@ fun MainAppScaffold(
         } else if (!initialTargetPackage.isNullOrEmpty()) {
             selectedSchedulePackage = initialTargetPackage
             currentScreen = Screen.Schedules
+        } else if (initialOpenFocus) {
+            currentScreen = Screen.Focus
         } else {
             currentScreen = Screen.Dashboard
         }
@@ -467,6 +514,9 @@ fun ScreenContent(
         }
         Screen.Progress -> {
             ProgressScreen()
+        }
+        Screen.Planner -> {
+            PlannerScreen(onNavigateToFocus = { onNavigateToScreen(Screen.Focus) })
         }
         Screen.Focus -> {
             FocusScreen()

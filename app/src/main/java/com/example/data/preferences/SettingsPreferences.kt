@@ -28,10 +28,12 @@ class SettingsPreferences(private val context: Context) {
         val TOUR_COMPLETED = booleanPreferencesKey("tour_completed")
         val SHOW_OVERLAY_SHIELD = booleanPreferencesKey("show_overlay_shield")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val THEME_ACCENT = stringPreferencesKey("theme_accent")
         val PROFILE_NAME = stringPreferencesKey("profile_name")
         val DAILY_REMINDER_MINUTES = intPreferencesKey("daily_reminder_minutes")
         val FOCUS_DAILY_GOAL = intPreferencesKey("focus_daily_goal")
         val FOCUS_WEEKLY_GOAL = intPreferencesKey("focus_weekly_goal")
+        val SMART_FOCUS_MODE_ENABLED = booleanPreferencesKey("smart_focus_mode_enabled")
 
         val ADULT_PROTECTION_ENABLED = booleanPreferencesKey("adult_protection_enabled")
         val STRICT_ADULT_MODE = booleanPreferencesKey("strict_adult_mode")
@@ -42,9 +44,11 @@ class SettingsPreferences(private val context: Context) {
         val FORCE_SAFESEARCH_ENABLED = booleanPreferencesKey("force_safesearch_enabled")
         val ADULT_BLOCKS_COUNT = intPreferencesKey("adult_blocks_count")
         val APP_GROUPS = stringSetPreferencesKey("app_groups")
+        val CUSTOM_BLOCKED_DOMAINS = stringSetPreferencesKey("custom_blocked_domains")
     }
 
     val themeModeFlow: Flow<String> = context.dataStore.data.map { it[PreferencesKeys.THEME_MODE] ?: "system" }
+    val themeAccentFlow: Flow<String> = context.dataStore.data.map { it[PreferencesKeys.THEME_ACCENT]?.takeIf { value -> value in setOf("plum", "rose", "amber", "ocean") } ?: "plum" }
     val isProtectionEnabledFlow: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.PROTECTION_ENABLED] ?: true }
     val strictChangeDelayMinutesFlow: Flow<Int> = context.dataStore.data.map { it[PreferencesKeys.STRICT_CHANGE_DELAY_MINUTES] ?: 0 }
     val pendingChangeUnlockTimeFlow: Flow<Long> = context.dataStore.data.map { it[PreferencesKeys.PENDING_CHANGE_UNLOCK_TIME] ?: 0L }
@@ -54,6 +58,7 @@ class SettingsPreferences(private val context: Context) {
     val dailyReminderMinutesFlow: Flow<Int> = context.dataStore.data.map { it[PreferencesKeys.DAILY_REMINDER_MINUTES] ?: -1 }
     val focusDailyGoalFlow: Flow<Int> = context.dataStore.data.map { (it[PreferencesKeys.FOCUS_DAILY_GOAL] ?: 120).coerceIn(15, 600) }
     val focusWeeklyGoalFlow: Flow<Int> = context.dataStore.data.map { (it[PreferencesKeys.FOCUS_WEEKLY_GOAL] ?: 600).coerceIn(60, 3_600) }
+    val smartFocusModeEnabledFlow: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.SMART_FOCUS_MODE_ENABLED] ?: false }
     val isOverlayShieldEnabledFlow: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.SHOW_OVERLAY_SHIELD] ?: true }
 
     val isAdultProtectionEnabledFlow: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.ADULT_PROTECTION_ENABLED] ?: true }
@@ -65,6 +70,7 @@ class SettingsPreferences(private val context: Context) {
     val isForceSafeSearchEnabledFlow: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.FORCE_SAFESEARCH_ENABLED] ?: true }
     val adultBlocksCountFlow: Flow<Int> = context.dataStore.data.map { it[PreferencesKeys.ADULT_BLOCKS_COUNT] ?: 0 }
     val appGroupsFlow: Flow<Set<String>> = context.dataStore.data.map { it[PreferencesKeys.APP_GROUPS] ?: emptySet() }
+    val customBlockedDomainsFlow: Flow<Set<String>> = context.dataStore.data.map { it[PreferencesKeys.CUSTOM_BLOCKED_DOMAINS] ?: emptySet() }
 
     suspend fun setProtectionEnabled(enabled: Boolean) {
         context.dataStore.edit { it[PreferencesKeys.PROTECTION_ENABLED] = enabled }
@@ -93,11 +99,18 @@ class SettingsPreferences(private val context: Context) {
     suspend fun setFocusWeeklyGoal(minutes: Int) {
         context.dataStore.edit { it[PreferencesKeys.FOCUS_WEEKLY_GOAL] = minutes.coerceIn(60, 3_600) }
     }
+    suspend fun setSmartFocusModeEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.SMART_FOCUS_MODE_ENABLED] = enabled }
+    }
     suspend fun setOverlayShieldEnabled(enabled: Boolean) {
         context.dataStore.edit { it[PreferencesKeys.SHOW_OVERLAY_SHIELD] = enabled }
     }
     suspend fun setThemeMode(mode: String) {
         context.dataStore.edit { it[PreferencesKeys.THEME_MODE] = mode.takeIf { value -> value in setOf("system", "light", "dark") } ?: "system" }
+    }
+    suspend fun setThemeAccent(accent: String) {
+        val safe = accent.takeIf { it in setOf("plum", "rose", "amber", "ocean") } ?: "plum"
+        context.dataStore.edit { it[PreferencesKeys.THEME_ACCENT] = safe }
     }
 
     suspend fun setAdultProtectionEnabled(enabled: Boolean) {
@@ -148,6 +161,14 @@ class SettingsPreferences(private val context: Context) {
     }
     suspend fun setAppGroups(groups: Set<String>) {
         context.dataStore.edit { it[PreferencesKeys.APP_GROUPS] = groups }
+    }
+    suspend fun setCustomBlockedDomains(domains: Set<String>) {
+        val normalized = domains.asSequence()
+            .mapNotNull { com.example.core.evaluator.AdultContentEvaluator.normalizeCustomDomain(it) }
+            .distinct()
+            .take(100)
+            .toSet()
+        context.dataStore.edit { it[PreferencesKeys.CUSTOM_BLOCKED_DOMAINS] = normalized }
     }
     suspend fun incrementAdultBlocksCount() {
         context.dataStore.edit { p -> p[PreferencesKeys.ADULT_BLOCKS_COUNT] = (p[PreferencesKeys.ADULT_BLOCKS_COUNT] ?: 0) + 1 }

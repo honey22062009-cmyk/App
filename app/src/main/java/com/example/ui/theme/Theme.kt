@@ -75,9 +75,39 @@ private val LightColorScheme = lightColorScheme(
 fun StrictBlockerTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
+    accent: String = "plum",
     content: @Composable () -> Unit
 ) {
-    val scheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val base = if (darkTheme) DarkColorScheme else LightColorScheme
+    val palette = when (accent) {
+        "rose" -> if (darkTheme) {
+            listOf(Color(0xFFFFA2B5), Color(0xFF643343), Color(0xFFFFDCE5), Color(0xFFFFA2B5))
+        } else {
+            listOf(Color(0xFFB93F68), Color(0xFFFFDCE5), Color(0xFF5B1730), Color(0xFFCA5C78))
+        }
+        "amber" -> if (darkTheme) {
+            listOf(Color(0xFFFFC36E), Color(0xFF60401F), Color(0xFFFFE5BE), Color(0xFFFFC36E))
+        } else {
+            listOf(Color(0xFF8A5415), Color(0xFFFFE5BE), Color(0xFF4D2D0B), Color(0xFFB77832))
+        }
+        "ocean" -> if (darkTheme) {
+            listOf(Color(0xFF91CCFF), Color(0xFF244A68), Color(0xFFD8EEFF), Color(0xFF91CCFF))
+        } else {
+            listOf(Color(0xFF24669C), Color(0xFFD8EEFF), Color(0xFF143D60), Color(0xFF3987BE))
+        }
+        else -> if (darkTheme) {
+            listOf(Color(0xFFD0B9FF), Color(0xFF49336E), Color(0xFFF0E5FF), Color(0xFFD0B9FF))
+        } else {
+            listOf(Color(0xFF7651C8), Color(0xFFE8DDFB), Color(0xFF321B55), Color(0xFFCA5C78))
+        }
+    }
+    val scheme = base.copy(
+        primary = palette[0],
+        onPrimary = if (darkTheme) Color(0xFF25163F) else Color.White,
+        primaryContainer = palette[1],
+        onPrimaryContainer = palette[2],
+        secondary = palette[3]
+    )
     MaterialTheme(
         colorScheme = scheme,
         typography = Typography,
@@ -91,4 +121,4 @@ fun MyApplicationTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
-) = StrictBlockerTheme(darkTheme, dynamicColor, content)
+) = StrictBlockerTheme(darkTheme = darkTheme, dynamicColor = dynamicColor, content = content)

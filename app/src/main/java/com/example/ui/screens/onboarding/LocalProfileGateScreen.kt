@@ -17,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +38,8 @@ import com.example.ui.components.StrictBlockerLogo
 fun LocalProfileGateScreen(
     existingName: String,
     hasPin: Boolean,
+    biometricEnabled: Boolean = false,
+    onBiometricUnlock: () -> Unit = {},
     onCreateProfile: (String, String) -> Unit,
     onUnlock: (String) -> Boolean,
     onAuthenticated: () -> Unit,
@@ -104,6 +107,12 @@ fun LocalProfileGateScreen(
                         enabled = pin.length == 6,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Sign in") }
+                    if (biometricEnabled) {
+                        OutlinedButton(
+                            onClick = onBiometricUnlock,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Unlock with biometrics") }
+                    }
                 } else {
                     OutlinedTextField(
                         value = name,

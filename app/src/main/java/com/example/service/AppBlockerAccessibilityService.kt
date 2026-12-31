@@ -143,6 +143,7 @@ class AppBlockerAccessibilityService : AccessibilityService() {
         if (!isBrowser) return false
 
         val blockIncognito = repository.settings.isBlockIncognitoEnabledFlow.first()
+        val customBlockedDomains = repository.settings.customBlockedDomainsFlow.first()
 
         // Accessibility text-change events can originate from login, comment, or chat
         // fields inside a browser. Do not evaluate their contents as URL/search text.
@@ -203,7 +204,7 @@ class AppBlockerAccessibilityService : AccessibilityService() {
                 for (node in nodes) {
                     val text = node.text?.toString() ?: ""
                     if (text.isNotBlank()) {
-                        val eval = AdultContentEvaluator.evaluateText(text)
+                        val eval = evaluateBrowserAddress(text, customBlockedDomains)
                         if (eval is AdultContentEvaluator.EvaluationResult.Blocked) {
                             if (eval.category == AdultContentEvaluator.BlockCategory.INCOGNITO_RESTRICTED && !blockIncognito) {
                                 continue
@@ -226,7 +227,7 @@ class AppBlockerAccessibilityService : AccessibilityService() {
             while (editableNodes.isNotEmpty() && inspectedEditableCandidates < 160) {
                 val node = editableNodes.removeFirst()
                 inspectedEditableCandidates++
-                val eval = evaluateEditableBrowserNode(node)
+                val eval = evaluateEditableBrowserNode(node, customBlockedDomains)
                 if (eval is AdultContentEvaluator.EvaluationResult.Blocked) {
                     if (eval.category != AdultContentEvaluator.BlockCategory.INCOGNITO_RESTRICTED || blockIncognito) {
                         triggerAdultBlock(packageName, eval.category.label, eval.layer)
@@ -288,7 +289,7 @@ class AppBlockerAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun evaluateEditableBrowserNode(node: AccessibilityNodeInfo?): AdultContentEvaluator.EvaluationResult {
+    private fun evaluateEditableBrowserNode(node: AccessibilityNodeInfo?, customBlockedDomains: Set<String>): AdultContentEvaluator.EvaluationResult {
         if (node == null || !node.isEditable || node.isPassword) {
             return AdultContentEvaluator.EvaluationResult.Clean
         }
@@ -297,7 +298,18 @@ class AppBlockerAccessibilityService : AccessibilityService() {
 
         val value = node.text?.toString().orEmpty()
         if (value.isBlank()) return AdultContentEvaluator.EvaluationResult.Clean
-        return AdultContentEvaluator.evaluateText(value)
+        return evaluateBrowserAddress(value, customBlockedDomains)
+    }
+
+    private fun evaluateBrowserAddress(value: String, customBlockedDomains: Set<String>): AdultContentEvaluator.EvaluationResult {
+        return if (AdultContentEvaluator.matchesCustomBlockedDomain(value, customBlockedDomains)) {
+            AdultContentEvaluator.EvaluationResult.Blocked(
+                AdultContentEvaluator.BlockCategory.CUSTOM_DOMAIN,
+                "Custom Website Rule"
+            )
+        } else {
+            AdultContentEvaluator.evaluateText(value)
+        }
     }
 
     private fun isLikelyAddressSearchField(node: AccessibilityNodeInfo): Boolean {

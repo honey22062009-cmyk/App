@@ -61,7 +61,8 @@ import com.example.data.repository.NextTransitionInfo
 import com.example.ui.components.AppIconImage
 import com.example.ui.components.AppSurface
 import com.example.ui.components.StrictBlockerLogo
-import com.example.ui.components.CompanionScene
+import com.example.ui.components.BunnyCompanion
+import com.example.ui.components.BunnyMood
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -382,13 +383,9 @@ private fun CompanionPanel(modifier: Modifier, onFocus: () -> Unit) {
                     Text("Open focus")
                 }
             }
-            CompanionScene(
-                characterId = "luna",
+            BunnyCompanion(
                 modifier = Modifier.size(128.dp),
-                interactive = true,
-                reduceMotion = false,
-                reaction = "idle",
-                reactionKey = 1
+                mood = BunnyMood.Resting
             )
         }
     }

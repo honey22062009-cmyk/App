@@ -57,6 +57,23 @@ class AdultContentEvaluatorTest {
     }
 
     @Test
+    fun customDomainRulesMatchOnlyExactHostsAndSubdomains() {
+        val rules = setOf("example.com")
+        assertTrue(AdultContentEvaluator.matchesCustomBlockedDomain("https://example.com/path", rules))
+        assertTrue(AdultContentEvaluator.matchesCustomBlockedDomain("https://news.example.com/article", rules))
+        assertFalse(AdultContentEvaluator.matchesCustomBlockedDomain("https://example.com.attacker.test", rules))
+        assertFalse(AdultContentEvaluator.matchesCustomBlockedDomain("https://another.test", rules))
+    }
+
+    @Test
+    fun customDomainNormalizationRejectsMalformedHosts() {
+        assertEquals("example.com", AdultContentEvaluator.normalizeCustomDomain("https://www.Example.com/path"))
+        assertEquals(null, AdultContentEvaluator.normalizeCustomDomain("not a domain"))
+        assertEquals(null, AdultContentEvaluator.normalizeCustomDomain("example..com"))
+        assertEquals(null, AdultContentEvaluator.normalizeCustomDomain("-bad.example"))
+    }
+
+    @Test
     fun testBrowserPackageRecognition() {
         assertTrue(AdultContentEvaluator.isBrowserPackage("com.android.chrome"))
         assertTrue(AdultContentEvaluator.isBrowserPackage("org.mozilla.firefox"))

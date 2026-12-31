@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,6 +52,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,10 +67,17 @@ import com.example.data.preferences.FocusSessionPreferences
 import com.example.data.preferences.FocusSessionSnapshot
 import com.example.data.preferences.FocusHistoryRecord
 import com.example.data.preferences.SettingsPreferences
+import com.example.core.system.AmbientAudioController
+import com.example.core.system.AmbientSoundPreset
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.ui.components.AppSurface
 import com.example.ui.components.StrictBlockerLogo
-import com.example.ui.components.CompanionScene
+import com.example.ui.components.BunnyCompanion
 import com.example.ui.components.BunnyMood
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -88,6 +97,11 @@ private val focusPresets = listOf(
 @Composable
 fun FocusScreen() {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val ambientAudio = remember(context) { AmbientAudioController() }
+    var ambientSound by remember { mutableStateOf(AmbientSoundPreset.OFF) }
+    var ambientVolume by remember { mutableFloatStateOf(0.14f) }
+    var ambientError by remember { mutableStateOf<String?>(null) }
     val preferences = remember(context) { FocusSessionPreferences(context.applicationContext) }
     val settings = remember(context) { SettingsPreferences(context.applicationContext) }
     val dailyGoal by settings.focusDailyGoalFlow.collectAsState(initial = 120)
@@ -122,6 +136,32 @@ fun FocusScreen() {
             now = System.currentTimeMillis()
             justCompleted = preferences.completeIfElapsed()
         }
+    }
+
+    LaunchedEffect(lifecycleOwner, ambientSound) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            try {
+                ambientError = null
+                if (ambientSound == AmbientSoundPreset.OFF) {
+                    awaitCancellation()
+                } else {
+                    ambientAudio.start(ambientSound, ambientVolume)
+                    snapshotFlow { ambientVolume }.collect { volume ->
+                        ambientAudio.setVolume(volume)
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                ambientError = "Ambient audio could not start on this device. Your focus timer is unaffected."
+            } finally {
+                ambientAudio.stop()
+            }
+        }
+    }
+
+    DisposableEffect(ambientAudio) {
+        onDispose { ambientAudio.stop() }
     }
 
     val isBreakStage = snapshot.timerStage == "BREAK"
@@ -297,6 +337,13 @@ fun FocusScreen() {
                 )
             }
 
+            FocusRoomPanel(
+                selectedSound = ambientSound,
+                volume = ambientVolume,
+                errorMessage = ambientError,
+                onSoundSelected = { ambientSound = it },
+                onVolumeChange = { ambientVolume = it }
+            )
             ProgressPanel(
                 snapshot = snapshot,
                 todayIndex = todayIndex,
@@ -313,6 +360,91 @@ fun FocusScreen() {
                 records = snapshot.historyRecords,
                 dailyHistory = snapshot.dailyFocusHistory
             )
+        }
+    }
+}
+
+
+@Composable
+private fun FocusRoomPanel(
+    selectedSound: AmbientSoundPreset,
+    volume: Float,
+    errorMessage: String?,
+    onSoundSelected: (AmbientSoundPreset) -> Unit,
+    onVolumeChange: (Float) -> Unit
+) {
+    AppSurface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Focus Room", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "Gentle background noise, generated on this device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    "OFFLINE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AmbientSoundPreset.values().forEach { preset ->
+                    FilterChip(
+                        selected = selectedSound == preset,
+                        onClick = { onSoundSelected(preset) },
+                        label = { Text(preset.label) }
+                    )
+                }
+            }
+
+            if (selectedSound != AmbientSoundPreset.OFF) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Volume", style = MaterialTheme.typography.labelLarge)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "${(volume * 100).toInt()}%",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Slider(
+                    value = volume,
+                    onValueChange = onVolumeChange,
+                    valueRange = 0.04f..0.30f,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            if (errorMessage != null) {
+                Text(
+                    errorMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            } else {
+                Text(
+                    if (selectedSound == AmbientSoundPreset.OFF) {
+                        "Sound is off. Choose a noise profile to add a quiet background layer."
+                    } else {
+                        "Audio is created locally, uses no downloaded tracks and stops automatically when you leave Focus."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -648,23 +780,9 @@ private fun BunnyPanel(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            CompanionScene(
-                characterId = "luna",
+            BunnyCompanion(
                 modifier = Modifier.size(176.dp),
-                interactive = true,
-                reduceMotion = false,
-                reaction = when (mood) {
-                    BunnyMood.Resting -> "idle"
-                    BunnyMood.Focused -> "look_around"
-                    BunnyMood.Celebrating -> "jump"
-                    BunnyMood.Running -> "dance"
-                },
-                reactionKey = when (mood) {
-                    BunnyMood.Resting -> 1
-                    BunnyMood.Focused -> 2
-                    BunnyMood.Celebrating -> 3
-                    BunnyMood.Running -> 4
-                }
+                mood = mood
             )
             Text(
                 when (mood) {

@@ -19,6 +19,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +41,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.core.system.PermissionHelper
+import com.example.core.evaluator.AdultContentEvaluator
 import com.example.data.repository.AppBlockerRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -56,12 +58,15 @@ fun AdultProtectionScreen(
     val blockIncognito by repository.settings.isBlockIncognitoEnabledFlow.collectAsState(initial = true)
     val safeSearch by repository.settings.isForceSafeSearchEnabledFlow.collectAsState(initial = true)
     val blockedCount by repository.settings.adultBlocksCountFlow.collectAsState(initial = 0)
+    val customDomains by repository.settings.customBlockedDomainsFlow.collectAsState(initial = emptySet())
     val unlockNotBefore by repository.settings.adultUnlockNotBeforeFlow.collectAsState(initial = 0L)
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val remainingSeconds = ((unlockNotBefore - now) / 1000L).coerceAtLeast(0L)
     var accessibilityAllowed by remember { mutableStateOf(PermissionHelper.isAccessibilityServiceEnabled(context)) }
     var showDisableDialog by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var domainInput by remember { mutableStateOf("") }
+    var domainError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(unlockNotBefore) {
         while (unlockNotBefore > 0L && System.currentTimeMillis() < unlockNotBefore) {
@@ -132,6 +137,55 @@ fun AdultProtectionScreen(
                         Text("Use supported search-page SafeSearch checks.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = safeSearch, onCheckedChange = { value -> scope.launch { repository.settings.setForceSafeSearchEnabled(value) } })
+                }
+            }
+        }
+
+        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Custom website rules", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Add domains to block in supported browsers. Rules match the domain and its subdomains, and are checked against visible browser address fields.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = domainInput,
+                    onValueChange = { domainInput = it.take(253); domainError = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Website domain") },
+                    placeholder = { Text("example.com") }
+                )
+                if (domainError != null) {
+                    Text(domainError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Button(
+                    onClick = {
+                        val normalized = AdultContentEvaluator.normalizeCustomDomain(domainInput)
+                        when {
+                            normalized == null -> domainError = "Enter a valid domain, such as example.com."
+                            customDomains.size >= 100 && normalized !in customDomains -> domainError = "The custom list can contain up to 100 domains."
+                            else -> scope.launch {
+                                repository.settings.setCustomBlockedDomains(customDomains + normalized)
+                                domainInput = ""
+                                domainError = null
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Add domain rule") }
+                if (customDomains.isEmpty()) {
+                    Text("No custom website rules yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    customDomains.sorted().forEach { domain ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(domain, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            TextButton(onClick = {
+                                scope.launch { repository.settings.setCustomBlockedDomains(customDomains - domain) }
+                            }) { Text("Remove") }
+                        }
+                    }
                 }
             }
         }

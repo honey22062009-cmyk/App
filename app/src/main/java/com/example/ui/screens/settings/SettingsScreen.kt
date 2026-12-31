@@ -1,5 +1,6 @@
 package com.example.ui.screens.settings
 
+import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -59,6 +60,7 @@ import com.example.data.preferences.LocalProfileAuthStore
 import com.example.ui.components.BunnyCompanion
 import com.example.ui.components.BunnyMood
 import com.example.data.repository.AppBlockerRepository
+import com.example.core.system.BiometricAuthenticator
 import kotlinx.coroutines.launch
 
 @Composable
@@ -76,8 +78,10 @@ fun SettingsScreen(
     val authStore = remember(context) { LocalProfileAuthStore(context.applicationContext) }
     val localProfile by localUsers.profileFlow.collectAsState(initial = null)
     val themeMode by repository.settings.themeModeFlow.collectAsState(initial = "system")
+    val themeAccent by repository.settings.themeAccentFlow.collectAsState(initial = "plum")
     val profileName by repository.settings.profileNameFlow.collectAsState(initial = "")
     val isProtectionEnabled by repository.settings.isProtectionEnabledFlow.collectAsState(initial = true)
+    val smartFocusModeEnabled by repository.settings.smartFocusModeEnabledFlow.collectAsState(initial = false)
     val dailyGoal by repository.settings.focusDailyGoalFlow.collectAsState(initial = 120)
     val weeklyGoal by repository.settings.focusWeeklyGoalFlow.collectAsState(initial = 600)
     var editableName by remember(profileName) { mutableStateOf(profileName) }
@@ -88,6 +92,7 @@ fun SettingsScreen(
     var newPin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf<String?>(null) }
+    var biometricEnabled by remember { mutableStateOf(authStore.isBiometricEnabled()) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
@@ -176,6 +181,57 @@ fun SettingsScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Change 6-digit PIN") }
+                if (BiometricAuthenticator.isPlatformSupported()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Biometric unlock", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Use your device's enrolled biometric to open the app. Your six-digit PIN remains available as a fallback.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = biometricEnabled,
+                            onCheckedChange = { enabled ->
+                                if (!enabled) {
+                                    authStore.setBiometricEnabled(false)
+                                    biometricEnabled = false
+                                    message = "Biometric unlock is disabled. Your PIN remains active."
+                                } else {
+                                    val activity = context as? Activity
+                                    if (activity == null) {
+                                        message = "Biometric setup is unavailable here. Your PIN remains active."
+                                    } else {
+                                        BiometricAuthenticator.authenticate(
+                                            activity = activity,
+                                            title = "Enable biometric unlock",
+                                            subtitle = "Confirm your identity to enable biometric sign-in.",
+                                            onSuccess = {
+                                                authStore.setBiometricEnabled(true)
+                                                biometricEnabled = authStore.isBiometricEnabled()
+                                                message = "Biometric unlock is enabled. Your PIN remains available."
+                                            },
+                                            onError = {
+                                                message = "Biometric setup was not completed. Your PIN remains active."
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        )
+                    }
+                } else {
+                    Text(
+                        "Biometric unlock requires Android 9 or later. Your app PIN remains available.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Text(
                     "The app keeps a local profile record in Room and a salted PIN verifier on this device. There is no remote account or shared user database.",
                     style = MaterialTheme.typography.bodySmall,
@@ -196,6 +252,17 @@ fun SettingsScreen(
                         )
                     }
                 }
+                Text("Accent palette", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf("plum" to "Plum", "rose" to "Rose", "amber" to "Amber", "ocean" to "Ocean").forEach { (accent, label) ->
+                        FilterChip(
+                            selected = themeAccent == accent,
+                            onClick = { scope.launch { repository.settings.setThemeAccent(accent) } },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+                Text("Accent colours change highlights only. Dark mode keeps its pure-black AMOLED background.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -207,6 +274,20 @@ fun SettingsScreen(
                         Text("Apply your saved app schedules.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = isProtectionEnabled, onCheckedChange = { enabled -> scope.launch { repository.settings.setProtectionEnabled(enabled) } })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Smart Focus Mode", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Temporarily block apps already managed in Apps while a focus timer is running. Pausing the timer pauses this rule.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = smartFocusModeEnabled,
+                        onCheckedChange = { enabled -> scope.launch { repository.settings.setSmartFocusModeEnabled(enabled) } }
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 Text("Daily focus target", style = MaterialTheme.typography.titleMedium)
@@ -279,7 +360,7 @@ fun SettingsScreen(
 
         item {
             SettingsCard(title = "About Strict Blocker", icon = Icons.Default.Info) {
-                Text("Strict Blocker 3.0.0", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text("Strict Blocker 3.1.0", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Text("A local-first Android focus and app-scheduling tool.", style = MaterialTheme.typography.bodyMedium)
                 AboutRow("App scheduling", "Choose apps and recurring allowed time windows. A local Accessibility Service checks app launches.")
                 AboutRow("Focus", "Run a distraction-free timer with saved sessions, daily goals and focus history.")
@@ -389,7 +470,30 @@ fun SettingsScreen(
                                 android.os.Process.killProcess(android.os.Process.myPid())
                             }, 1_500L)
                         } catch (error: Exception) {
-                            message = "Restore failed: ${error.message ?: "unsupported backup"}"
+                            if (error is BackupManager.RestoreException && error.restartRequired) {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Restore stopped safely. Reopening Strict Blocker to reload its data.",
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                                val launchIntent = context.packageManager
+                                    .getLaunchIntentForPackage(context.packageName)
+                                    ?.apply {
+                                        addFlags(
+                                            android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                                                android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                        )
+                                    }
+                                if (launchIntent != null) {
+                                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                                        runCatching { context.startActivity(launchIntent) }
+                                    }, 900L)
+                                } else {
+                                    message = "Restore stopped: ${error.message ?: "previous data was not replaced"}"
+                                }
+                            } else {
+                                message = "Restore failed: ${error.message ?: "unsupported backup"}"
+                            }
                         }
                     }
                 }) { Text("Restore") }
