@@ -312,8 +312,14 @@ private fun TimerPanel(
     isRunning: Boolean,
     isPaused: Boolean,
     justCompleted: Boolean,
+    onBreakStage: Boolean,
     onTaskChange: (String) -> Unit,
     onCategoryChange: (String) -> Unit,
+    onRecentTask: (String) -> Unit,
+    onPresetSelect: (FocusPreset) -> Unit,
+    onBreakMinutes: (Int) -> Unit,
+    onAutoBreakChange: (Boolean) -> Unit,
+    onStartBreak: () -> Unit,
     onSelectMinutes: (Int) -> Unit,
     onStart: () -> Unit,
     onPause: () -> Unit,
@@ -342,6 +348,7 @@ private fun TimerPanel(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         when {
+                            onBreakStage -> "Take a proper break"
                             justCompleted -> "Session complete"
                             isRunning -> "You're in focus mode"
                             isPaused -> "Focus is paused"
@@ -352,6 +359,7 @@ private fun TimerPanel(
                     )
                     Text(
                         when {
+                            onBreakStage -> "Rest your eyes, stand up and take a breather."
                             justCompleted -> "Your completed time has been saved"
                             isRunning -> "Stay with one task. The timer is saved locally."
                             isPaused -> "Pick up where you left off"
@@ -371,7 +379,7 @@ private fun TimerPanel(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     placeholder = { Text("e.g. Biology · Human Physiology") },
-                    enabled = !isRunning && !isPaused,
+                    enabled = !isRunning && !isPaused && !onBreakStage,
                     shape = RoundedCornerShape(16.dp)
                 )
                 Row(
@@ -382,9 +390,25 @@ private fun TimerPanel(
                         FilterChip(
                             selected = snapshot.activityCategory == category,
                             onClick = { onCategoryChange(category) },
-                            enabled = !isRunning && !isPaused,
+                            enabled = !isRunning && !isPaused && !onBreakStage,
                             label = { Text(category) }
                         )
+                    }
+                }
+                if (snapshot.recentTasks.isNotEmpty()) {
+                    Text("RECENT TASKS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        snapshot.recentTasks.forEach { task ->
+                            FilterChip(
+                                selected = snapshot.selectedTask == task,
+                                onClick = { onRecentTask(task) },
+                                enabled = !isRunning && !isPaused && !onBreakStage,
+                                label = { Text(task, maxLines = 1) }
+                            )
+                        }
                     }
                 }
             }
@@ -393,6 +417,7 @@ private fun TimerPanel(
                 progress = progress,
                 timerText = timerText,
                 status = when {
+                    onBreakStage -> "BREAK TIME"
                     isRunning -> "TIME REMAINING"
                     isPaused -> "PAUSED"
                     justCompleted -> "COMPLETED"
@@ -401,8 +426,23 @@ private fun TimerPanel(
                 compact = false
             )
 
-            if (!isRunning && !isPaused) {
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            if (!isRunning && !isPaused && !onBreakStage) {
+                Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    Text("FOCUS PRESETS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        focusPresets.forEach { preset ->
+                            FilterChip(
+                                selected = snapshot.selectedMinutes == preset.focusMinutes &&
+                                    snapshot.breakMinutes == preset.breakMinutes &&
+                                    snapshot.autoBreakEnabled == preset.cycles,
+                                onClick = { onPresetSelect(preset) },
+                                label = { Text("${preset.title} · ${preset.focusMinutes}/${preset.breakMinutes}") }
+                            )
+                        }
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("SESSION LENGTH", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.weight(1f))
@@ -417,6 +457,33 @@ private fun TimerPanel(
                                 selected = snapshot.selectedMinutes == value,
                                 onClick = { onSelectMinutes(value) },
                                 label = { Text("${value} min") }
+                            )
+                        }
+                    }
+                    Text("Custom duration: ${snapshot.selectedMinutes} min", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Slider(
+                        value = snapshot.selectedMinutes.toFloat(),
+                        onValueChange = { onSelectMinutes(it.toInt().coerceIn(5, 120)) },
+                        valueRange = 5f..120f,
+                        steps = 22
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Automatic break cycle", style = MaterialTheme.typography.titleSmall)
+                            Text("Start a break when a focus session ends.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = snapshot.autoBreakEnabled, onCheckedChange = onAutoBreakChange)
+                    }
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        listOf(3, 5, 10, 15).forEach { value ->
+                            FilterChip(
+                                selected = snapshot.breakMinutes == value,
+                                onClick = { onBreakMinutes(value) },
+                                enabled = snapshot.autoBreakEnabled,
+                                label = { Text("${value}m break") }
                             )
                         }
                     }
@@ -468,6 +535,7 @@ private fun TimerPanel(
                     }
                 }
                 else -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = onStart,
                         modifier = Modifier.fillMaxWidth().height(56.dp),
@@ -476,6 +544,12 @@ private fun TimerPanel(
                         Icon(Icons.Default.PlayArrow, contentDescription = null)
                         Spacer(Modifier.width(9.dp))
                         Text("Start focus session", style = MaterialTheme.typography.titleMedium)
+                    }
+                    OutlinedButton(
+                        onClick = onStartBreak,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp)
+                    ) { Text("Start a break now") }
                     }
                 }
             }
@@ -606,6 +680,7 @@ private fun ProgressPanel(
     todayIndex: Int,
     currentStreak: Int,
     dailyGoal: Int,
+    weeklyGoal: Int,
     modifier: Modifier = Modifier
 ) {
     val highestDay = (snapshot.dailyFocusMinutes.maxOrNull() ?: 0).coerceAtLeast(1)
