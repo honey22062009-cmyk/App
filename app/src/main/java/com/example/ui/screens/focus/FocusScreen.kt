@@ -36,7 +36,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -58,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.preferences.FocusSessionPreferences
 import com.example.data.preferences.FocusSessionSnapshot
+import com.example.data.preferences.FocusHistoryRecord
 import com.example.data.preferences.SettingsPreferences
 import com.example.ui.components.AppSurface
 import com.example.ui.components.StrictBlockerLogo
@@ -66,8 +71,18 @@ import com.example.ui.components.BunnyMood
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.Instant
 import java.util.Locale
 import kotlin.math.max
+
+private data class FocusPreset(val title: String, val focusMinutes: Int, val breakMinutes: Int, val cycles: Boolean)
+
+private val focusPresets = listOf(
+    FocusPreset("Pomodoro", 25, 5, true),
+    FocusPreset("Study Sprint", 50, 10, true),
+    FocusPreset("Deep Work", 90, 15, true),
+    FocusPreset("Quick Review", 15, 3, false)
+)
 
 @Composable
 fun FocusScreen() {
@@ -75,10 +90,20 @@ fun FocusScreen() {
     val preferences = remember(context) { FocusSessionPreferences(context.applicationContext) }
     val settings = remember(context) { SettingsPreferences(context.applicationContext) }
     val dailyGoal by settings.focusDailyGoalFlow.collectAsState(initial = 120)
+    val weeklyGoal by settings.focusWeeklyGoalFlow.collectAsState(initial = 600)
     val snapshot by preferences.snapshotFlow.collectAsState(initial = FocusSessionSnapshot())
     val scope = rememberCoroutineScope()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var justCompleted by remember { mutableStateOf(false) }
+    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val csv = buildFocusCsv(snapshot.historyRecords)
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(csv) }
+                    ?: error("Could not open the selected file.")
+            }
+        }
+    }
 
     LaunchedEffect(snapshot.endAtMillis) {
         if (snapshot.endAtMillis > 0L) {
@@ -91,7 +116,8 @@ fun FocusScreen() {
         }
     }
 
-    val totalMillis = snapshot.selectedMinutes * 60_000L
+    val isBreakStage = snapshot.timerStage == "BREAK"
+    val totalMillis = (if (isBreakStage) snapshot.breakMinutes else snapshot.selectedMinutes) * 60_000L
     val remainingMillis = when {
         snapshot.endAtMillis > 0L -> max(0L, snapshot.endAtMillis - now)
         snapshot.pausedRemainingMillis > 0L -> snapshot.pausedRemainingMillis
@@ -162,8 +188,26 @@ fun FocusScreen() {
                         isRunning = isRunning,
                         isPaused = isPaused,
                         justCompleted = justCompleted,
+                        onBreakStage = isBreakStage,
                         onTaskChange = { value -> scope.launch { preferences.setSelectedTask(value) } },
                         onCategoryChange = { value -> scope.launch { preferences.setActivityCategory(value) } },
+
+                        onRecentTask = { value -> scope.launch { preferences.setRecentTask(value) } },
+
+                        onPresetSelect = { preset ->
+                        scope.launch {
+                            preferences.setSelectedMinutes(preset.focusMinutes)
+                            preferences.setBreakMinutes(preset.breakMinutes)
+                            preferences.setAutoBreakEnabled(preset.cycles)
+                        }
+
+                        },
+
+                        onBreakMinutes = { value -> scope.launch { preferences.setBreakMinutes(value) } },
+
+                        onAutoBreakChange = { value -> scope.launch { preferences.setAutoBreakEnabled(value) } },
+
+                        onStartBreak = { scope.launch { preferences.startBreakNow() }; justCompleted = false },
                         onSelectMinutes = {
                             scope.launch { preferences.setSelectedMinutes(it) }
                             justCompleted = false
@@ -197,8 +241,26 @@ fun FocusScreen() {
                     isRunning = isRunning,
                     isPaused = isPaused,
                     justCompleted = justCompleted,
+                    onBreakStage = isBreakStage,
                     onTaskChange = { value -> scope.launch { preferences.setSelectedTask(value) } },
                     onCategoryChange = { value -> scope.launch { preferences.setActivityCategory(value) } },
+
+                    onRecentTask = { value -> scope.launch { preferences.setRecentTask(value) } },
+
+                    onPresetSelect = { preset ->
+                    scope.launch {
+                        preferences.setSelectedMinutes(preset.focusMinutes)
+                        preferences.setBreakMinutes(preset.breakMinutes)
+                        preferences.setAutoBreakEnabled(preset.cycles)
+                    }
+
+                    },
+
+                    onBreakMinutes = { value -> scope.launch { preferences.setBreakMinutes(value) } },
+
+                    onAutoBreakChange = { value -> scope.launch { preferences.setAutoBreakEnabled(value) } },
+
+                    onStartBreak = { scope.launch { preferences.startBreakNow() }; justCompleted = false },
                     onSelectMinutes = {
                         scope.launch { preferences.setSelectedMinutes(it) }
                         justCompleted = false
@@ -228,8 +290,14 @@ fun FocusScreen() {
                 todayIndex = todayIndex,
                 currentStreak = currentStreak,
                 dailyGoal = dailyGoal,
+                weeklyGoal = weeklyGoal,
                 modifier = Modifier.fillMaxWidth()
             )
+            FocusHistoryPanel(
+                records = snapshot.historyRecords,
+                onExport = { csvLauncher.launch("strict-blocker-focus-history.csv") }
+            )
+            FocusInsightsPanel(records = snapshot.historyRecords)
         }
     }
 }
