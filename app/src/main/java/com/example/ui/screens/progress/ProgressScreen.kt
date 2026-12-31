@@ -61,6 +61,9 @@ import com.example.data.preferences.StreakRun
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
+import java.time.DayOfWeek
+import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
 import java.time.ZoneId
 
 private enum class StreakGraphRange(val label: String, val days: Long?) {
@@ -570,9 +573,15 @@ private fun StreakCalendar(
     resetDays: Set<Long>,
     nowMillis: Long
 ) {
-    val today = LocalDate.now().toEpochDay()
+    val todayDate = LocalDate.now()
+    val today = todayDate.toEpochDay()
     val zone = ZoneId.systemDefault()
-    val days = (34L downTo 0L).map { today - it }
+    val firstDate = todayDate.minusDays(34L).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val dateCount = ChronoUnit.DAYS.between(firstDate, todayDate).toInt() + 1
+    val cellCount = ((dateCount + 6) / 7) * 7
+    val days: List<Long?> = (0 until cellCount).map { offset ->
+        firstDate.plusDays(offset.toLong()).takeIf { !it.isAfter(todayDate) }?.toEpochDay()
+    }
     fun hasRun(day: Long): Boolean {
         val dayStart = LocalDate.ofEpochDay(day).atStartOfDay(zone).toInstant().toEpochMilli()
         val dayEnd = LocalDate.ofEpochDay(day + 1L).atStartOfDay(zone).toInstant().toEpochMilli()
@@ -589,7 +598,7 @@ private fun StreakCalendar(
     ) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Last 35 days", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text("Recent streak calendar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text(
                     "A private calendar of your saved runs and manually logged reset days.",
                     style = MaterialTheme.typography.bodySmall,
@@ -604,35 +613,39 @@ private fun StreakCalendar(
             days.chunked(7).forEach { week ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     week.forEach { day ->
-                        val reset = day in resetDays
-                        val tracked = hasRun(day)
-                        val container = when {
-                            reset -> MaterialTheme.colorScheme.errorContainer
-                            tracked -> MaterialTheme.colorScheme.primaryContainer
-                            else -> MaterialTheme.colorScheme.surfaceVariant
-                        }
-                        val content = when {
-                            reset -> MaterialTheme.colorScheme.onErrorContainer
-                            tracked -> MaterialTheme.colorScheme.onPrimaryContainer
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f).height(42.dp)
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(container),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                LocalDate.ofEpochDay(day).dayOfMonth.toString(),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = content,
-                                fontWeight = if (day == today) FontWeight.Bold else FontWeight.Normal
-                            )
-                            if (day == today) {
-                                Text("TODAY", style = MaterialTheme.typography.labelSmall, color = content)
-                            } else if (reset) {
-                                Text("RESET", style = MaterialTheme.typography.labelSmall, color = content)
+                        if (day == null) {
+                            Box(Modifier.weight(1f).height(42.dp))
+                        } else {
+                            val reset = day in resetDays
+                            val tracked = hasRun(day)
+                            val container = when {
+                                reset -> MaterialTheme.colorScheme.errorContainer
+                                tracked -> MaterialTheme.colorScheme.primaryContainer
+                                else -> MaterialTheme.colorScheme.surfaceVariant
+                            }
+                            val content = when {
+                                reset -> MaterialTheme.colorScheme.onErrorContainer
+                                tracked -> MaterialTheme.colorScheme.onPrimaryContainer
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f).height(42.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(container),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    LocalDate.ofEpochDay(day).dayOfMonth.toString(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = content,
+                                    fontWeight = if (day == today) FontWeight.Bold else FontWeight.Normal
+                                )
+                                if (day == today) {
+                                    Text("TODAY", style = MaterialTheme.typography.labelSmall, color = content)
+                                } else if (reset) {
+                                    Text("RESET", style = MaterialTheme.typography.labelSmall, color = content)
+                                }
                             }
                         }
                     }
