@@ -1,5 +1,6 @@
 package com.example.ui.screens.settings
 
+import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -59,6 +60,7 @@ import com.example.data.preferences.LocalProfileAuthStore
 import com.example.ui.components.BunnyCompanion
 import com.example.ui.components.BunnyMood
 import com.example.data.repository.AppBlockerRepository
+import com.example.core.system.BiometricAuthenticator
 import kotlinx.coroutines.launch
 
 @Composable
@@ -90,6 +92,7 @@ fun SettingsScreen(
     var newPin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf<String?>(null) }
+    var biometricEnabled by remember { mutableStateOf(authStore.isBiometricEnabled()) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
@@ -178,6 +181,57 @@ fun SettingsScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Change 6-digit PIN") }
+                if (BiometricAuthenticator.isPlatformSupported()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Biometric unlock", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Use your device's enrolled biometric to open the app. Your six-digit PIN remains available as a fallback.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = biometricEnabled,
+                            onCheckedChange = { enabled ->
+                                if (!enabled) {
+                                    authStore.setBiometricEnabled(false)
+                                    biometricEnabled = false
+                                    message = "Biometric unlock is disabled. Your PIN remains active."
+                                } else {
+                                    val activity = context as? Activity
+                                    if (activity == null) {
+                                        message = "Biometric setup is unavailable here. Your PIN remains active."
+                                    } else {
+                                        BiometricAuthenticator.authenticate(
+                                            activity = activity,
+                                            title = "Enable biometric unlock",
+                                            subtitle = "Confirm your identity to enable biometric sign-in.",
+                                            onSuccess = {
+                                                authStore.setBiometricEnabled(true)
+                                                biometricEnabled = authStore.isBiometricEnabled()
+                                                message = "Biometric unlock is enabled. Your PIN remains available."
+                                            },
+                                            onError = {
+                                                message = "Biometric setup was not completed. Your PIN remains active."
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        )
+                    }
+                } else {
+                    Text(
+                        "Biometric unlock requires Android 9 or later. Your app PIN remains available.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Text(
                     "The app keeps a local profile record in Room and a salted PIN verifier on this device. There is no remote account or shared user database.",
                     style = MaterialTheme.typography.bodySmall,

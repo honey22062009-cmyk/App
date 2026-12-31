@@ -1,5 +1,6 @@
 package com.example
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.system.PermissionHelper
+import com.example.core.system.BiometricAuthenticator
 import com.example.data.repository.AppBlockerRepository
 import com.example.data.preferences.LocalProfileAuthStore
 import com.example.data.preferences.PersonalProgressPreferences
@@ -169,11 +171,13 @@ private fun LocalProfileEntryGate(
     val scope = rememberCoroutineScope()
     var savedName by remember { mutableStateOf("") }
     var hasPin by remember { mutableStateOf(false) }
+    var biometricEnabled by remember { mutableStateOf(false) }
     var isReady by remember { mutableStateOf(false) }
     var isAuthenticated by remember { mutableStateOf(false) }
 
     LaunchedEffect(repository) {
         hasPin = authStore.hasPin()
+        biometricEnabled = authStore.isBiometricEnabled()
         savedName = repository.settings.profileNameFlow.first()
         val storedProfile = localUsers.profileFlow.first()
         if (savedName.isBlank()) savedName = storedProfile?.displayName.orEmpty()
@@ -191,6 +195,36 @@ private fun LocalProfileEntryGate(
         !isAuthenticated -> LocalProfileGateScreen(
             existingName = savedName,
             hasPin = hasPin,
+            biometricEnabled = biometricEnabled,
+            onBiometricUnlock = {
+                val activity = context as? Activity
+                if (activity == null) {
+                    android.widget.Toast.makeText(
+                        context,
+                        "Biometric unlock is unavailable here. Use your app PIN.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    BiometricAuthenticator.authenticate(
+                        activity = activity,
+                        title = "Unlock Strict Blocker",
+                        subtitle = "Verify your identity to open your local profile.",
+                        onSuccess = {
+                            scope.launch {
+                                localUsers.markSignedIn()
+                                isAuthenticated = true
+                            }
+                        },
+                        onError = { reason ->
+                            android.widget.Toast.makeText(
+                                context,
+                                reason,
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    )
+                }
+            },
             onCreateProfile = { name, pin ->
                 authStore.savePin(pin)
                 scope.launch {

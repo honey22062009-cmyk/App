@@ -17,6 +17,15 @@ class LocalProfileAuthStore(context: Context) {
         !preferences.getString(KEY_SALT, null).isNullOrBlank() &&
             !preferences.getString(KEY_HASH, null).isNullOrBlank()
 
+    fun isBiometricEnabled(): Boolean =
+        hasPin() && preferences.getBoolean(KEY_BIOMETRIC_ENABLED, false)
+
+    fun setBiometricEnabled(enabled: Boolean) {
+        preferences.edit()
+            .putBoolean(KEY_BIOMETRIC_ENABLED, enabled && hasPin())
+            .apply()
+    }
+
     fun savePin(pin: String) {
         require(pin.matches(Regex("^[0-9]{6}$"))) { "PIN must contain exactly 6 digits." }
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
@@ -86,6 +95,7 @@ class LocalProfileAuthStore(context: Context) {
         const val KEY_FAILURES = "pin_failed_attempts"
         const val KEY_LOCKED_UNTIL = "pin_locked_until"
         const val KEY_LOCK_LEVEL = "pin_lock_level"
+        const val KEY_BIOMETRIC_ENABLED = "biometric_unlock_enabled"
         const val MAX_ATTEMPTS = 5
         const val BASE_LOCK_MILLIS = 30_000L
         const val MAX_LOCK_MILLIS = 5 * 60_000L
