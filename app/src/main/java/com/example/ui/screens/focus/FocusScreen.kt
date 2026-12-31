@@ -665,6 +665,20 @@ private fun BunnyPanel(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("WEEKLY TARGET", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.weight(1f))
+                    Text("${snapshot.weeklyFocusMinutes} / $weeklyGoal min", style = MaterialTheme.typography.labelMedium)
+                }
+                LinearProgressIndicator(
+                    progress = { (snapshot.weeklyFocusMinutes.toFloat() / weeklyGoal.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)),
+                    color = MaterialTheme.colorScheme.secondary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            }
+
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 FocusMetric("Sessions", sessions.toString())
                 FocusMetric("Minutes", minutes.toString())
@@ -770,6 +784,145 @@ private fun ProgressPanel(
                     }
                 }
             }
+
+            val todayEpoch = LocalDate.now().toEpochDay()
+            val thirtyDays = (29L downTo 0L).map { dayOffset ->
+                val day = todayEpoch - dayOffset
+                day to (snapshot.dailyFocusHistory[day] ?: 0)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("30-DAY FOCUS HEATMAP", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                thirtyDays.chunked(10).forEach { week ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        week.forEach { (epochDay, minutes) ->
+                            val intensity = (minutes / 120f).coerceIn(0.12f, 1f)
+                            Box(
+                                modifier = Modifier.weight(1f).height(27.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(
+                                        if (minutes == 0) MaterialTheme.colorScheme.surfaceVariant
+                                        else MaterialTheme.colorScheme.primary.copy(alpha = intensity)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    LocalDate.ofEpochDay(epochDay).dayOfMonth.toString(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (minutes > 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+                Text("Darker cells represent more recorded focus time. Empty cells mean no focus minutes were saved.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FocusHistoryPanel(
+    records: List<FocusHistoryRecord>,
+    onExport: () -> Unit
+) {
+    AppSurface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        backgroundColor = MaterialTheme.colorScheme.surface,
+        borderColor = MaterialTheme.colorScheme.outlineVariant
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Session history", style = MaterialTheme.typography.titleLarge)
+                    Text("Recent completed and interrupted sessions", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                OutlinedButton(onClick = onExport, enabled = records.isNotEmpty()) { Text("Export CSV") }
+            }
+            if (records.isEmpty()) {
+                Text("Your saved sessions will appear here.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                records.takeLast(8).asReversed().forEach { record ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(record.task.ifBlank { record.category }, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                            Text(
+                                "${Instant.ofEpochMilli(record.startedAtMillis).atZone(java.time.ZoneId.systemDefault()).toLocalDate()} · ${record.actualMinutes}/${record.plannedMinutes} min",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            if (record.completed) "Completed" else "Interrupted",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (record.completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FocusInsightsPanel(records: List<FocusHistoryRecord>) {
+    val completed = records.filter { it.completed }
+    val interrupted = records.size - completed.size
+    val totalMinutes = records.sumOf { it.actualMinutes }
+    val averageMinutes = if (completed.isEmpty()) 0 else completed.map { it.actualMinutes }.average().toInt()
+    val categoryTotals = records.groupBy { it.category }
+        .mapValues { (_, values) -> values.sumOf { it.actualMinutes } }
+        .toList().sortedByDescending { it.second }
+
+    AppSurface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        backgroundColor = MaterialTheme.colorScheme.surface,
+        borderColor = MaterialTheme.colorScheme.outlineVariant
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Focus insights", style = MaterialTheme.typography.titleLarge)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                FocusMetric("Recorded", totalMinutes.toString() + " min")
+                FocusMetric("Completed", completed.size.toString())
+                FocusMetric("Interrupted", interrupted.toString())
+                FocusMetric("Average", "$averageMinutes min")
+            }
+            if (categoryTotals.isNotEmpty()) {
+                Text("Time by category", style = MaterialTheme.typography.titleSmall)
+                categoryTotals.forEach { (category, minutes) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(category, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        Text("$minutes min", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun buildFocusCsv(records: List<FocusHistoryRecord>): String {
+    fun field(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
+    return buildString {
+        appendLine("started_at,task,category,planned_minutes,actual_minutes,status")
+        records.forEach { record ->
+            val started = Instant.ofEpochMilli(record.startedAtMillis).toString()
+            appendLine(
+                listOf(
+                    field(started),
+                    field(record.task),
+                    field(record.category),
+                    record.plannedMinutes.toString(),
+                    record.actualMinutes.toString(),
+                    field(if (record.completed) "completed" else "interrupted")
+                ).joinToString(",")
+            )
         }
     }
 }
