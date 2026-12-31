@@ -151,22 +151,46 @@ fun DashboardScreen(
             }
 
             item {
-                MomentumPanel(
-                    modifier = Modifier.width(contentWidth).fillMaxWidth(),
-                    currentStreak = progressSnapshot.currentStreak,
-                    bestStreak = progressSnapshot.bestStreak,
-                    onClick = onNavigateToProgress
-                )
-            }
-
-            item {
-                FocusOverviewPanel(
-                    modifier = Modifier.width(contentWidth).fillMaxWidth(),
-                    todayMinutes = todayFocusMinutes,
-                    weekMinutes = focusSnapshot.weeklyFocusMinutes,
-                    completedSessions = focusSnapshot.completedSessions,
-                    onClick = onNavigateToFocus
-                )
+                if (wide) {
+                    Row(
+                        modifier = Modifier.width(contentWidth).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        MomentumPanel(
+                            modifier = Modifier.weight(1f),
+                            currentStreak = progressSnapshot.currentStreak,
+                            bestStreak = progressSnapshot.bestStreak,
+                            onClick = onNavigateToProgress
+                        )
+                        FocusOverviewPanel(
+                            modifier = Modifier.weight(1f),
+                            todayMinutes = todayFocusMinutes,
+                            weekMinutes = focusSnapshot.weeklyFocusMinutes,
+                            completedSessions = focusSnapshot.completedSessions,
+                            onClick = onNavigateToFocus
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.width(contentWidth).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        MomentumPanel(
+                            modifier = Modifier.fillMaxWidth(),
+                            currentStreak = progressSnapshot.currentStreak,
+                            bestStreak = progressSnapshot.bestStreak,
+                            onClick = onNavigateToProgress
+                        )
+                        FocusOverviewPanel(
+                            modifier = Modifier.fillMaxWidth(),
+                            todayMinutes = todayFocusMinutes,
+                            weekMinutes = focusSnapshot.weeklyFocusMinutes,
+                            completedSessions = focusSnapshot.completedSessions,
+                            onClick = onNavigateToFocus
+                        )
+                    }
+                }
             }
 
             item {
@@ -225,36 +249,59 @@ fun DashboardScreen(
             }
 
             item {
-                Column(
-                    modifier = Modifier.width(contentWidth).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    SectionHeading("At a glance", "Current protection and recent activity")
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                        MetricPanel(Modifier.weight(1f), activeManagedApps.size.toString(), "Managed apps")
-                        MetricPanel(Modifier.weight(1f), totalBlocksCount.toString(), "Blocked launches")
-                        MetricPanel(Modifier.weight(1f), if (isProtectionEnabled && permissionsHealthy) "On" else "Off", "Enforcement")
+                if (wide) {
+                    Row(
+                        modifier = Modifier.width(contentWidth).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(Modifier.weight(1.1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SectionHeading("At a glance", "Current protection and recent activity")
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                                MetricPanel(Modifier.weight(1f), activeManagedApps.size.toString(), "Managed apps")
+                                MetricPanel(Modifier.weight(1f), totalBlocksCount.toString(), "Blocked launches")
+                                MetricPanel(Modifier.weight(1f), if (isProtectionEnabled && permissionsHealthy) "On" else "Off", "Enforcement")
+                            }
+                        }
+                        AppSurface(modifier = Modifier.weight(0.9f), shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Text("Next schedule change", style = MaterialTheme.typography.titleMedium)
+                                val transitionText = nextTransition?.let {
+                                    val time = it.transitionDateTime.format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+                                    "$time · ${if (it.isOpening) "opens" else "closes"} · ${it.appName}"
+                                } ?: "No upcoming transition"
+                                InfoLine(Icons.Default.CalendarMonth, transitionText, "Based on your saved app schedules")
+                                InfoLine(
+                                    Icons.Default.Security,
+                                    if (isAdultProtectionEnabled) "Adult content protection is enabled" else "Adult content protection is off",
+                                    if (adultBlocksCount > 0) "$adultBlocksCount restricted attempts recorded" else "Web and search protection settings"
+                                )
+                            }
+                        }
                     }
-                }
-            }
-
-            item {
-                AppSurface(
-                    modifier = Modifier.width(contentWidth).fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text("Next schedule change", style = MaterialTheme.typography.titleMedium)
-                        val transitionText = nextTransition?.let {
-                            val time = it.transitionDateTime.format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
-                            "$time · ${if (it.isOpening) "opens" else "closes"} · ${it.appName}"
-                        } ?: "No upcoming transition"
-                        InfoLine(Icons.Default.CalendarMonth, transitionText, "Based on your saved app schedules")
-                        InfoLine(
-                            Icons.Default.Security,
-                            if (isAdultProtectionEnabled) "Adult content protection is enabled" else "Adult content protection is off",
-                            if (adultBlocksCount > 0) "$adultBlocksCount restricted attempts recorded" else "Web and search protection settings"
-                        )
+                } else {
+                    Column(Modifier.width(contentWidth).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionHeading("At a glance", "Current protection and recent activity")
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                            MetricPanel(Modifier.weight(1f), activeManagedApps.size.toString(), "Managed apps")
+                            MetricPanel(Modifier.weight(1f), totalBlocksCount.toString(), "Blocked launches")
+                            MetricPanel(Modifier.weight(1f), if (isProtectionEnabled && permissionsHealthy) "On" else "Off", "Enforcement")
+                        }
+                        AppSurface(shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Text("Next schedule change", style = MaterialTheme.typography.titleMedium)
+                                val transitionText = nextTransition?.let {
+                                    val time = it.transitionDateTime.format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+                                    "$time · ${if (it.isOpening) "opens" else "closes"} · ${it.appName}"
+                                } ?: "No upcoming transition"
+                                InfoLine(Icons.Default.CalendarMonth, transitionText, "Based on your saved app schedules")
+                                InfoLine(
+                                    Icons.Default.Security,
+                                    if (isAdultProtectionEnabled) "Adult content protection is enabled" else "Adult content protection is off",
+                                    if (adultBlocksCount > 0) "$adultBlocksCount restricted attempts recorded" else "Web and search protection settings"
+                                )
+                            }
+                        }
                     }
                 }
             }
