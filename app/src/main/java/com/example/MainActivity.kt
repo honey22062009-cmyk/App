@@ -86,17 +86,20 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_TARGET_PACKAGE = "extra_target_package"
+        const val ACTION_OPEN_FOCUS = "com.aistudio.strictblocker.action.OPEN_FOCUS"
     }
 
     // Compose observes this state, so a new intent sent to an existing Activity
     // updates the requested destination instead of being silently ignored.
     private var targetPackage by mutableStateOf<String?>(null)
+    private var openFocusRequested by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
         targetPackage = intent?.getStringExtra(EXTRA_TARGET_PACKAGE)
+        openFocusRequested = intent?.action == ACTION_OPEN_FOCUS
 
         setContent {
             val context = LocalContext.current
@@ -115,7 +118,8 @@ class MainActivity : ComponentActivity() {
             StrictBlockerTheme(darkTheme = isDark) {
                 MainAppContent(
                     repository = repository,
-                    initialTargetPackage = targetPackage
+                    initialTargetPackage = targetPackage,
+                    initialOpenFocus = openFocusRequested
                 )
             }
         }
@@ -129,13 +133,17 @@ class MainActivity : ComponentActivity() {
         if (intent.hasExtra(EXTRA_TARGET_PACKAGE)) {
             targetPackage = intent.getStringExtra(EXTRA_TARGET_PACKAGE)
         }
+        if (intent.action == ACTION_OPEN_FOCUS) {
+            openFocusRequested = true
+        }
     }
 }
 
 @Composable
 fun MainAppContent(
     repository: AppBlockerRepository,
-    initialTargetPackage: String?
+    initialTargetPackage: String?,
+    initialOpenFocus: Boolean = false
 ) {
     var isSplashVisible by remember { mutableStateOf(true) }
 
@@ -143,7 +151,7 @@ fun MainAppContent(
         SplashScreen(onSplashComplete = { isSplashVisible = false })
     } else {
         LocalProfileEntryGate(repository = repository) {
-            MainAppScaffold(repository = repository, initialTargetPackage = initialTargetPackage)
+            MainAppScaffold(repository = repository, initialTargetPackage = initialTargetPackage, initialOpenFocus = initialOpenFocus)
         }
     }
 }
@@ -211,7 +219,8 @@ private fun LocalProfileEntryGate(
 @Composable
 fun MainAppScaffold(
     repository: AppBlockerRepository,
-    initialTargetPackage: String?
+    initialTargetPackage: String?,
+    initialOpenFocus: Boolean = false
 ) {
     var currentScreen by remember {
         mutableStateOf<Screen>(
@@ -230,7 +239,7 @@ fun MainAppScaffold(
     // Resolve persisted onboarding before exposing navigation. A schedule deep link
     // remains the highest-priority destination.
     val context = LocalContext.current
-    LaunchedEffect(repository, initialTargetPackage) {
+    LaunchedEffect(repository, initialTargetPackage, initialOpenFocus) {
         val onboardingCompleted = repository.settings.isOnboardingCompletedFlow.first()
         val requiredPermissionsGranted = PermissionHelper.hasRequiredProtectionPermissions(context)
         if (!requiredPermissionsGranted || !onboardingCompleted) {
@@ -238,6 +247,8 @@ fun MainAppScaffold(
         } else if (!initialTargetPackage.isNullOrEmpty()) {
             selectedSchedulePackage = initialTargetPackage
             currentScreen = Screen.Schedules
+        } else if (initialOpenFocus) {
+            currentScreen = Screen.Focus
         } else {
             currentScreen = Screen.Dashboard
         }
