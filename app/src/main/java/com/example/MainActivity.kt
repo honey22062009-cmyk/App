@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
                     ?: AppBlockerRepository(context)
             }
             val themeMode by repository.settings.themeModeFlow.collectAsState(initial = "system")
+            val themeAccent by repository.settings.themeAccentFlow.collectAsState(initial = "plum")
             val systemDark = isSystemInDarkTheme()
             val isDark = when (themeMode) {
                 "light" -> false
@@ -115,7 +116,7 @@ class MainActivity : ComponentActivity() {
                 else -> systemDark
             }
 
-            StrictBlockerTheme(darkTheme = isDark) {
+            StrictBlockerTheme(darkTheme = isDark, accent = themeAccent) {
                 MainAppContent(
                     repository = repository,
                     initialTargetPackage = targetPackage,
