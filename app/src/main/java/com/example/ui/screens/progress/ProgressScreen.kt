@@ -245,6 +245,14 @@ fun ProgressScreen() {
         }
 
         item {
+            StreakCalendar(
+                runs = snapshot.streakRuns,
+                resetDays = snapshot.dailyStatus.filterValues { it == 0 }.keys,
+                nowMillis = nowMillis
+            )
+        }
+
+        item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(22.dp)
@@ -553,6 +561,97 @@ private fun buildGraphSegments(
             points += GraphPoint(timestampMillis = runEnd, streakDays = 0)
         }
         GraphSegment(points.distinctBy { it.timestampMillis to it.streakDays }, isCurrent = run.endAtMillis == null)
+    }
+}
+
+@Composable
+private fun StreakCalendar(
+    runs: List<StreakRun>,
+    resetDays: Set<Long>,
+    nowMillis: Long
+) {
+    val today = LocalDate.now().toEpochDay()
+    val zone = ZoneId.systemDefault()
+    val days = (34L downTo 0L).map { today - it }
+    fun hasRun(day: Long): Boolean {
+        val dayStart = LocalDate.ofEpochDay(day).atStartOfDay(zone).toInstant().toEpochMilli()
+        val dayEnd = LocalDate.ofEpochDay(day + 1L).atStartOfDay(zone).toInstant().toEpochMilli()
+        return runs.any { run ->
+            val runEnd = minOf(run.endAtMillis ?: nowMillis, nowMillis)
+            run.startAtMillis < dayEnd && runEnd >= dayStart
+        }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(22.dp)
+    ) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Last 35 days", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "A private calendar of your saved runs and manually logged reset days.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("M", "T", "W", "T", "F", "S", "S").forEach { day ->
+                    Text(day, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            days.chunked(7).forEach { week ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    week.forEach { day ->
+                        val reset = day in resetDays
+                        val tracked = hasRun(day)
+                        val container = when {
+                            reset -> MaterialTheme.colorScheme.errorContainer
+                            tracked -> MaterialTheme.colorScheme.primaryContainer
+                            else -> MaterialTheme.colorScheme.surfaceVariant
+                        }
+                        val content = when {
+                            reset -> MaterialTheme.colorScheme.onErrorContainer
+                            tracked -> MaterialTheme.colorScheme.onPrimaryContainer
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f).height(42.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(container),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                LocalDate.ofEpochDay(day).dayOfMonth.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = content,
+                                fontWeight = if (day == today) FontWeight.Bold else FontWeight.Normal
+                            )
+                            if (day == today) {
+                                Text("TODAY", style = MaterialTheme.typography.labelSmall, color = content)
+                            } else if (reset) {
+                                Text("RESET", style = MaterialTheme.typography.labelSmall, color = content)
+                            }
+                        }
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                CalendarLegend(MaterialTheme.colorScheme.primaryContainer, "Saved run")
+                CalendarLegend(MaterialTheme.colorScheme.errorContainer, "Reset logged")
+                CalendarLegend(MaterialTheme.colorScheme.surfaceVariant, "No record")
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarLegend(color: androidx.compose.ui.graphics.Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(9.dp).clip(CircleShape).background(color))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
