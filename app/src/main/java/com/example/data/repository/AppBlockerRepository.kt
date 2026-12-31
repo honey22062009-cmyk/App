@@ -19,6 +19,7 @@ import com.example.data.db.entity.BlockEventEntity
 import com.example.data.db.entity.ManagedAppEntity
 import com.example.data.db.entity.SchedulePeriodEntity
 import com.example.data.preferences.SettingsPreferences
+import com.example.data.preferences.FocusSessionPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -256,6 +257,19 @@ class AppBlockerRepository(
                 isBlocked = false,
                 reason = "Application is not managed by Strict Blocker."
             )
+        }
+
+        val smartFocusEnabled = settings.smartFocusModeEnabledFlow.first()
+        if (smartFocusEnabled) {
+            val focus = FocusSessionPreferences(context.applicationContext).snapshotFlow.first()
+            val activeFocusSession = focus.timerStage == "FOCUS" &&
+                focus.endAtMillis > System.currentTimeMillis()
+            if (activeFocusSession) {
+                return@withContext BlockEvaluationResult(
+                    isBlocked = true,
+                    reason = "Smart Focus Mode is active. This selected app is paused until your focus session ends."
+                )
+            }
         }
 
         val periods = scheduleDao.getPeriodsForApp(packageName).map { it.toDomain() }
