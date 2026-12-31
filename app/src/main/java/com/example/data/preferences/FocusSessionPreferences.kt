@@ -168,6 +168,8 @@ class FocusSessionPreferences(private val context: Context) {
             p[Keys.ACTIVITY_CATEGORY] = category
             p[Keys.END_AT] = 0L
             p[Keys.PAUSED_REMAINING] = 0L
+            p[Keys.TIMER_STAGE] = "FOCUS"
+            p[Keys.SESSION_STARTED_AT] = 0L
         }
     }
 
