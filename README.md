@@ -35,7 +35,7 @@ Strict Blocker is a native Android app for scheduled app blocking, focus session
 2. Automatic work/break cycles with a manual break option.
 3. Custom work and break durations.
 4. Recent-task shortcuts.
-5. A searchable-in-screen local session history of completed and interrupted work.
+5. A local session history of completed and interrupted work.
 6. A 30-day focus heatmap.
 7. A weekly focus target in addition to the daily target.
 8. A 35-day personal-goal calendar alongside the streak graph.
@@ -44,7 +44,7 @@ Strict Blocker is a native Android app for scheduled app blocking, focus session
 
 ## Data, privacy and sign-in
 
-The app's core features remain local-first. App rules, schedules and blocked events are stored with Room. The device profile is stored in a separate local Room database. Preferences, focus history, recent tasks and personal progress use separate DataStore files. The local profile table stores display metadata only; the PIN verifier remains in device-local preferences.
+The app's core features remain local-first. App rules, schedules and blocked events are stored with Room. The device profile is stored in a separate local Room database. Preferences, focus history, recent tasks and personal progress use separate DataStore files. Focus session records and recent tasks use the existing focus DataStore file and are included in the standard ZIP backup. The local profile table stores display metadata only; the PIN verifier remains in device-local preferences.
 
 There is **no cloud login, remote user database or cross-device sync** configured in this build. The profile database is local to one device and is not a multi-user or shared account service. No fake cloud sign-in screen is used. DNS/VPN filtering has been removed; Browser Guard only checks visible accessibility information in supported browser contexts and cannot guarantee coverage of every browser, embedded view or page. Page text is not uploaded.
 
