@@ -234,6 +234,8 @@ fun FocusScreen() {
                     BunnyPanel(
                         modifier = Modifier.weight(0.8f),
                         mood = mascotMood,
+                        snapshot = snapshot,
+                        weeklyGoal = weeklyGoal,
                         sessions = snapshot.completedSessions,
                         minutes = snapshot.totalFocusMinutes,
                         streak = visibleStreak
@@ -287,6 +289,8 @@ fun FocusScreen() {
                 BunnyPanel(
                     modifier = Modifier.fillMaxWidth(),
                     mood = mascotMood,
+                    snapshot = snapshot,
+                    weeklyGoal = weeklyGoal,
                     sessions = snapshot.completedSessions,
                     minutes = snapshot.totalFocusMinutes,
                     streak = visibleStreak
@@ -632,6 +636,8 @@ private fun FocusTimerVisual(
 private fun BunnyPanel(
     modifier: Modifier,
     mood: BunnyMood,
+    snapshot: FocusSessionSnapshot,
+    weeklyGoal: Int,
     sessions: Int,
     minutes: Int,
     streak: Int
