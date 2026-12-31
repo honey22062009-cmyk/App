@@ -192,7 +192,7 @@ class FocusSessionPreferences(private val context: Context) {
         val clean = task.trim().take(100)
         if (clean.isBlank()) return
         context.focusDataStore.edit { p ->
-            val recent = parseRecentTasks(p[Keys.RECENT_TASKS] ?: "")
+            val recent = FocusHistoryCodec.parseRecentTasks(p[Keys.RECENT_TASKS] ?: "")
                 .filterNot { it.equals(clean, ignoreCase = true) }
                 .toMutableList()
             recent.add(0, clean)
@@ -215,11 +215,11 @@ class FocusSessionPreferences(private val context: Context) {
         context.focusDataStore.edit { p ->
             val task = (p[Keys.SELECTED_TASK] ?: "").trim().take(100)
             if (task.isNotBlank()) {
-                val recent = parseRecentTasks(p[Keys.RECENT_TASKS] ?: "")
+                val recent = FocusHistoryCodec.parseRecentTasks(p[Keys.RECENT_TASKS] ?: "")
                     .filterNot { it.equals(task, ignoreCase = true) }
                     .toMutableList()
                 recent.add(0, task)
-                p[Keys.RECENT_TASKS] = encodeRecentTasks(recent.take(8))
+                p[Keys.RECENT_TASKS] = FocusHistoryCodec.encodeRecentTasks(recent.take(8))
             }
             p[Keys.SELECTED_MINUTES] = duration
             p[Keys.TIMER_STAGE] = "FOCUS"
@@ -269,7 +269,7 @@ class FocusSessionPreferences(private val context: Context) {
                     category = p[Keys.ACTIVITY_CATEGORY] ?: "Study",
                     task = p[Keys.SELECTED_TASK] ?: ""
                 )
-                val history = parseHistory(p[Keys.SESSION_HISTORY] ?: "")
+                val history = FocusHistoryCodec.parseHistory(p[Keys.SESSION_HISTORY] ?: "")
                 if (elapsedMinutes > 0) {
                     p[Keys.SESSION_HISTORY] = FocusHistoryCodec.encodeHistory((history + record).takeLast(180))
                 }
@@ -316,7 +316,7 @@ class FocusSessionPreferences(private val context: Context) {
                         category = p[Keys.ACTIVITY_CATEGORY] ?: "Study",
                         task = p[Keys.SELECTED_TASK] ?: ""
                     )
-                    val history = parseHistory(p[Keys.SESSION_HISTORY] ?: "")
+                    val history = FocusHistoryCodec.parseHistory(p[Keys.SESSION_HISTORY] ?: "")
 
                     p[Keys.COMPLETED_SESSIONS] = sessions + 1
                     p[Keys.TOTAL_FOCUS_MINUTES] = total + minutes
@@ -324,7 +324,7 @@ class FocusSessionPreferences(private val context: Context) {
                     p[Keys.BEST_STREAK] = bestStreak
                     p[Keys.LAST_COMPLETION_DAY] = today
                     p[Keys.DAILY_FOCUS_MINUTES] = FocusProgress.encodeDailyFocusMinutes(dailyTotals, today)
-                    p[Keys.SESSION_HISTORY] = encodeHistory((history + record).takeLast(180))
+                    p[Keys.SESSION_HISTORY] = FocusHistoryCodec.encodeHistory((history + record).takeLast(180))
 
                     if (p[Keys.AUTO_BREAK_ENABLED] == true) {
                         val breakMinutes = (p[Keys.BREAK_MINUTES] ?: 5).coerceIn(1, 30)
