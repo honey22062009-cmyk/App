@@ -416,7 +416,30 @@ fun SettingsScreen(
                                 android.os.Process.killProcess(android.os.Process.myPid())
                             }, 1_500L)
                         } catch (error: Exception) {
-                            message = "Restore failed: ${error.message ?: "unsupported backup"}"
+                            if (error is BackupManager.RestoreException && error.restartRequired) {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Restore stopped safely. Reopening Strict Blocker to reload its data.",
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                                val launchIntent = context.packageManager
+                                    .getLaunchIntentForPackage(context.packageName)
+                                    ?.apply {
+                                        addFlags(
+                                            android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                                                android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                        )
+                                    }
+                                if (launchIntent != null) {
+                                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                                        runCatching { context.startActivity(launchIntent) }
+                                    }, 900L)
+                                } else {
+                                    message = "Restore stopped: ${error.message ?: "previous data was not replaced"}"
+                                }
+                            } else {
+                                message = "Restore failed: ${error.message ?: "unsupported backup"}"
+                            }
                         }
                     }
                 }) { Text("Restore") }
