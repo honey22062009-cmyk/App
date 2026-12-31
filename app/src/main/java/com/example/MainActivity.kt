@@ -110,7 +110,7 @@ class MainActivity : ComponentActivity() {
                     ?: AppBlockerRepository(context)
             }
             val themeMode by repository.settings.themeModeFlow.collectAsState(initial = "system")
-            val themeAccent by repository.settings.themeAccentFlow.collectAsState(initial = "plum")
+            val themeAccent by repository.settings.themeAccentFlow.collectAsState(initial = "moss")
             val systemDark = isSystemInDarkTheme()
             val isDark = when (themeMode) {
                 "light" -> false
