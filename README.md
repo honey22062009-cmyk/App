@@ -23,7 +23,7 @@ Strict Blocker is a native Android app for scheduled app blocking, focus session
 - Added session history export as CSV and insight summaries for recorded minutes, completed sessions, interruptions, average completed-session length and category totals.
 - Added a 35-day personal-goal calendar showing saved run intervals and manually logged reset days. It does not infer behaviour.
 - Added animated screen transitions and selected-tab motion to tablet and phone navigation.
-- Replaced static bunny marks on Home and Focus with an animated companion featuring layered depth shading, idle ear/paw movement and subtle perspective tilts.
+- Replaced static bunny marks on Home and Focus with a native OpenGL ES 2 companion featuring depth-lit 3D geometry, articulated limbs, touch reactions, rotation and pinch zoom.
 - Redesigned Settings around the local profile, profile storage, PIN changes, appearance controls, focus targets, backup and restore, permissions and About.
 - Added progressive sign-in lockouts after repeated incorrect PIN attempts.
 - Added ZIP export and restore for the local Room database and known DataStore files, including personal progress.
