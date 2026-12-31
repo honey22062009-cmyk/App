@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -81,7 +82,7 @@ fun SettingsScreen(
     val authStore = remember(context) { LocalProfileAuthStore(context.applicationContext) }
     val localProfile by localUsers.profileFlow.collectAsState(initial = null)
     val themeMode by repository.settings.themeModeFlow.collectAsState(initial = "system")
-    val themeAccent by repository.settings.themeAccentFlow.collectAsState(initial = "plum")
+    val themeAccent by repository.settings.themeAccentFlow.collectAsState(initial = "moss")
     val profileName by repository.settings.profileNameFlow.collectAsState(initial = "")
     val isProtectionEnabled by repository.settings.isProtectionEnabledFlow.collectAsState(initial = true)
     val smartFocusModeEnabled by repository.settings.smartFocusModeEnabledFlow.collectAsState(initial = false)
@@ -248,7 +249,7 @@ fun SettingsScreen(
 
         item {
             SettingsCard(title = "Appearance", icon = Icons.Default.Palette) {
-                Text("Choose a calmer plum-and-rose theme. The green palette has been removed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Natural mineral and woodland tones, with quiet clay and sand accents.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (mode, label) ->
                         FilterChip(
@@ -260,7 +261,7 @@ fun SettingsScreen(
                 }
                 Text("Accent palette", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("plum" to "Plum", "rose" to "Rose", "amber" to "Amber", "ocean" to "Ocean").forEach { (accent, label) ->
+                    listOf("moss" to "Moss", "clay" to "Clay", "sand" to "Sand", "slate" to "Slate").forEach { (accent, label) ->
                         FilterChip(
                             selected = themeAccent == accent,
                             onClick = { scope.launch { repository.settings.setThemeAccent(accent) } },
@@ -268,7 +269,7 @@ fun SettingsScreen(
                         )
                     }
                 }
-                Text("Accent colours change highlights only. Dark mode keeps its pure-black AMOLED background.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Moss, clay, sand and slate accents are inspired by natural materials. Dark mode keeps its pure-black AMOLED canvas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -514,7 +515,9 @@ private fun SettingsCard(title: String, icon: androidx.compose.ui.graphics.vecto
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
