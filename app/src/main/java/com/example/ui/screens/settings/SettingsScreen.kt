@@ -76,6 +76,7 @@ fun SettingsScreen(
     val authStore = remember(context) { LocalProfileAuthStore(context.applicationContext) }
     val localProfile by localUsers.profileFlow.collectAsState(initial = null)
     val themeMode by repository.settings.themeModeFlow.collectAsState(initial = "system")
+    val themeAccent by repository.settings.themeAccentFlow.collectAsState(initial = "plum")
     val profileName by repository.settings.profileNameFlow.collectAsState(initial = "")
     val isProtectionEnabled by repository.settings.isProtectionEnabledFlow.collectAsState(initial = true)
     val dailyGoal by repository.settings.focusDailyGoalFlow.collectAsState(initial = 120)
@@ -196,6 +197,17 @@ fun SettingsScreen(
                         )
                     }
                 }
+                Text("Accent palette", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf("plum" to "Plum", "rose" to "Rose", "amber" to "Amber", "ocean" to "Ocean").forEach { (accent, label) ->
+                        FilterChip(
+                            selected = themeAccent == accent,
+                            onClick = { scope.launch { repository.settings.setThemeAccent(accent) } },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+                Text("Accent colours change highlights only. Dark mode keeps its pure-black AMOLED background.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
