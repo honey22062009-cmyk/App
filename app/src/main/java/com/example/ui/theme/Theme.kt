@@ -121,4 +121,4 @@ fun MyApplicationTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
-) = StrictBlockerTheme(darkTheme, dynamicColor, content)
+) = StrictBlockerTheme(darkTheme = darkTheme, dynamicColor = dynamicColor, content = content)
