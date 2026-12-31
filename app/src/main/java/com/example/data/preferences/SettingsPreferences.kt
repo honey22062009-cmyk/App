@@ -28,6 +28,7 @@ class SettingsPreferences(private val context: Context) {
         val TOUR_COMPLETED = booleanPreferencesKey("tour_completed")
         val SHOW_OVERLAY_SHIELD = booleanPreferencesKey("show_overlay_shield")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val THEME_ACCENT = stringPreferencesKey("theme_accent")
         val PROFILE_NAME = stringPreferencesKey("profile_name")
         val DAILY_REMINDER_MINUTES = intPreferencesKey("daily_reminder_minutes")
         val FOCUS_DAILY_GOAL = intPreferencesKey("focus_daily_goal")
@@ -45,6 +46,7 @@ class SettingsPreferences(private val context: Context) {
     }
 
     val themeModeFlow: Flow<String> = context.dataStore.data.map { it[PreferencesKeys.THEME_MODE] ?: "system" }
+    val themeAccentFlow: Flow<String> = context.dataStore.data.map { it[PreferencesKeys.THEME_ACCENT]?.takeIf { value -> value in setOf("plum", "rose", "amber", "ocean") } ?: "plum" }
     val isProtectionEnabledFlow: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.PROTECTION_ENABLED] ?: true }
     val strictChangeDelayMinutesFlow: Flow<Int> = context.dataStore.data.map { it[PreferencesKeys.STRICT_CHANGE_DELAY_MINUTES] ?: 0 }
     val pendingChangeUnlockTimeFlow: Flow<Long> = context.dataStore.data.map { it[PreferencesKeys.PENDING_CHANGE_UNLOCK_TIME] ?: 0L }
@@ -98,6 +100,10 @@ class SettingsPreferences(private val context: Context) {
     }
     suspend fun setThemeMode(mode: String) {
         context.dataStore.edit { it[PreferencesKeys.THEME_MODE] = mode.takeIf { value -> value in setOf("system", "light", "dark") } ?: "system" }
+    }
+    suspend fun setThemeAccent(accent: String) {
+        val safe = accent.takeIf { it in setOf("plum", "rose", "amber", "ocean") } ?: "plum"
+        context.dataStore.edit { it[PreferencesKeys.THEME_ACCENT] = safe }
     }
 
     suspend fun setAdultProtectionEnabled(enabled: Boolean) {
