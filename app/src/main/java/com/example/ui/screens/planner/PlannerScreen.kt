@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -156,11 +159,14 @@ fun PlannerScreen(onNavigateToFocus: () -> Unit) {
             .thenBy { it.startMinuteOfDay }
     )
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 420.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(bottom = 30.dp)
     ) {
-        item {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Planner", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                 Text(
@@ -171,31 +177,18 @@ fun PlannerScreen(onNavigateToFocus: () -> Unit) {
             }
         }
 
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                SummaryCard(
-                    modifier = Modifier.weight(1f),
-                    label = "Tasks done",
-                    value = "$completedTaskCount"
-                )
-                SummaryCard(
-                    modifier = Modifier.weight(1f),
-                    label = "Still open",
-                    value = "${pendingTasks.size}"
-                )
-                SummaryCard(
-                    modifier = Modifier.weight(1f),
-                    label = "Focus this week",
-                    value = formatMinutes(currentWeekFocusMinutes)
-                )
-            }
-        }
-
-        item {
-            Button(onClick = onNavigateToFocus, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.Timer, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Open Focus Room")
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    SummaryCard(Modifier.weight(1f), "Tasks done", "$completedTaskCount")
+                    SummaryCard(Modifier.weight(1f), "Still open", "${pendingTasks.size}")
+                    SummaryCard(Modifier.weight(1f), "Focus this week", formatMinutes(currentWeekFocusMinutes))
+                }
+                Button(onClick = onNavigateToFocus, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Timer, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Open Focus Room")
+                }
             }
         }
 

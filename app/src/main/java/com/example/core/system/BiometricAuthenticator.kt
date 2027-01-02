@@ -30,7 +30,7 @@ object BiometricAuthenticator {
                 .setTitle(title)
                 .setSubtitle(subtitle)
                 .setNegativeButton(
-                    "Use PIN instead",
+                    "Cancel",
                     executor,
                     DialogInterface.OnClickListener { _, _ -> }
                 )
@@ -50,9 +50,16 @@ object BiometricAuthenticator {
                         errorCode: Int,
                         errString: CharSequence
                     ) {
-                        // Cancellation and the negative button are normal PIN fallbacks.
-                        if (errorCode == 5 || errorCode == 10 || errorCode == 13) return
-                        onError(errString.toString().ifBlank { "Biometric authentication failed." })
+                        // Every terminal prompt error returns control to the app PIN fallback.
+                        // A non-match is reported through onAuthenticationFailed and keeps the
+                        // system prompt open, so users can retry without a second app action.
+                        val message = when (errorCode) {
+                            5, 10, 13 -> "Biometric sign-in cancelled. Enter your app PIN."
+                            else -> errString.toString().ifBlank {
+                                "Biometric authentication is unavailable. Enter your app PIN."
+                            }
+                        }
+                        onError(message)
                     }
                 }
             )

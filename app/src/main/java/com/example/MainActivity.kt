@@ -110,7 +110,7 @@ class MainActivity : ComponentActivity() {
                     ?: AppBlockerRepository(context)
             }
             val themeMode by repository.settings.themeModeFlow.collectAsState(initial = "system")
-            val themeAccent by repository.settings.themeAccentFlow.collectAsState(initial = "plum")
+            val themeAccent by repository.settings.themeAccentFlow.collectAsState(initial = "moss")
             val systemDark = isSystemInDarkTheme()
             val isDark = when (themeMode) {
                 "light" -> false
@@ -174,6 +174,9 @@ private fun LocalProfileEntryGate(
     var biometricEnabled by remember { mutableStateOf(false) }
     var isReady by remember { mutableStateOf(false) }
     var isAuthenticated by remember { mutableStateOf(false) }
+    var biometricAttempted by remember { mutableStateOf(false) }
+    var showPinFallback by remember { mutableStateOf(false) }
+    var biometricMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(repository) {
         hasPin = authStore.hasPin()
@@ -186,6 +189,45 @@ private fun LocalProfileEntryGate(
         isReady = true
     }
 
+    // Existing profiles go straight to the device biometric prompt when enabled.
+    // PIN entry is revealed only after the prompt cannot complete or is cancelled.
+    LaunchedEffect(isReady, hasPin, biometricEnabled) {
+        if (!isReady || !hasPin) return@LaunchedEffect
+
+        if (!biometricEnabled) {
+            showPinFallback = true
+            return@LaunchedEffect
+        }
+        if (biometricAttempted) return@LaunchedEffect
+
+        biometricAttempted = true
+        val activity = context as? Activity
+        if (activity == null) {
+            showPinFallback = true
+            biometricMessage = "Biometric sign-in is unavailable. Enter your app PIN."
+        } else {
+            BiometricAuthenticator.authenticate(
+                activity = activity,
+                title = "Unlock Strict Blocker",
+                subtitle = "Verify your identity to continue.",
+                onSuccess = {
+                    scope.launch {
+                        localUsers.markSignedIn()
+                        isAuthenticated = true
+                    }
+                },
+                onError = { reason ->
+                    showPinFallback = true
+                    biometricMessage = when {
+                        reason.contains("cancel", ignoreCase = true) ->
+                            "Biometric sign-in was cancelled. Enter your app PIN."
+                        else -> "Biometric sign-in couldn't be completed. Enter your app PIN."
+                    }
+                }
+            )
+        }
+    }
+
     when {
         !isReady -> Box(
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
@@ -195,36 +237,8 @@ private fun LocalProfileEntryGate(
         !isAuthenticated -> LocalProfileGateScreen(
             existingName = savedName,
             hasPin = hasPin,
-            biometricEnabled = biometricEnabled,
-            onBiometricUnlock = {
-                val activity = context as? Activity
-                if (activity == null) {
-                    android.widget.Toast.makeText(
-                        context,
-                        "Biometric unlock is unavailable here. Use your app PIN.",
-                        android.widget.Toast.LENGTH_LONG
-                    ).show()
-                } else {
-                    BiometricAuthenticator.authenticate(
-                        activity = activity,
-                        title = "Unlock Strict Blocker",
-                        subtitle = "Verify your identity to open your local profile.",
-                        onSuccess = {
-                            scope.launch {
-                                localUsers.markSignedIn()
-                                isAuthenticated = true
-                            }
-                        },
-                        onError = { reason ->
-                            android.widget.Toast.makeText(
-                                context,
-                                reason,
-                                android.widget.Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    )
-                }
-            },
+            biometricPending = hasPin && biometricEnabled && !showPinFallback,
+            biometricMessage = biometricMessage,
             onCreateProfile = { name, pin ->
                 authStore.savePin(pin)
                 scope.launch {

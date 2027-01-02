@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +16,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
@@ -78,7 +82,7 @@ fun SettingsScreen(
     val authStore = remember(context) { LocalProfileAuthStore(context.applicationContext) }
     val localProfile by localUsers.profileFlow.collectAsState(initial = null)
     val themeMode by repository.settings.themeModeFlow.collectAsState(initial = "system")
-    val themeAccent by repository.settings.themeAccentFlow.collectAsState(initial = "plum")
+    val themeAccent by repository.settings.themeAccentFlow.collectAsState(initial = "moss")
     val profileName by repository.settings.profileNameFlow.collectAsState(initial = "")
     val isProtectionEnabled by repository.settings.isProtectionEnabledFlow.collectAsState(initial = true)
     val smartFocusModeEnabled by repository.settings.smartFocusModeEnabledFlow.collectAsState(initial = false)
@@ -112,11 +116,14 @@ fun SettingsScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri -> importUri = uri }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 420.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(bottom = 34.dp)
     ) {
-        item {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Settings", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                 Text("Make Strict Blocker work the way you do.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -131,25 +138,19 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Box(
-                        modifier = Modifier.size(88.dp).clip(RoundedCornerShape(24.dp))
+                        modifier = Modifier.size(68.dp).clip(RoundedCornerShape(20.dp))
                             .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
-                        BunnyCompanion(size = 78.dp, mood = BunnyMood.Resting)
+                        BunnyCompanion(size = 60.dp, mood = BunnyMood.Resting)
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("DEVICE PROFILE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         Text(
                             localProfile?.displayName?.takeIf { it.isNotBlank() } ?: profileName.ifBlank { "Your profile" },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text("Private profile · stored on this device", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            localProfile?.let { "Profile database: active" } ?: "Profile database: waiting for setup",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
                 OutlinedTextField(
@@ -188,9 +189,9 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Biometric unlock", style = MaterialTheme.typography.titleMedium)
+                            Text("Biometric-first sign-in", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "Use your device's enrolled biometric to open the app. Your six-digit PIN remains available as a fallback.",
+                                "When enabled, fingerprint or face starts automatically at sign-in. Your app PIN appears only if biometrics are unavailable or cancelled.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -242,7 +243,7 @@ fun SettingsScreen(
 
         item {
             SettingsCard(title = "Appearance", icon = Icons.Default.Palette) {
-                Text("Choose a calmer plum-and-rose theme. The green palette has been removed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Natural mineral and woodland tones, with quiet clay and sand accents.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (mode, label) ->
                         FilterChip(
@@ -254,7 +255,7 @@ fun SettingsScreen(
                 }
                 Text("Accent palette", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("plum" to "Plum", "rose" to "Rose", "amber" to "Amber", "ocean" to "Ocean").forEach { (accent, label) ->
+                    listOf("moss" to "Moss", "clay" to "Clay", "sand" to "Sand", "slate" to "Slate").forEach { (accent, label) ->
                         FilterChip(
                             selected = themeAccent == accent,
                             onClick = { scope.launch { repository.settings.setThemeAccent(accent) } },
@@ -262,7 +263,7 @@ fun SettingsScreen(
                         )
                     }
                 }
-                Text("Accent colours change highlights only. Dark mode keeps its pure-black AMOLED background.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Moss, clay, sand and slate accents are inspired by natural materials. Dark mode keeps its pure-black AMOLED canvas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -374,7 +375,7 @@ fun SettingsScreen(
             }
         }
 
-        item {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Text(
                 "Local profile only. No real cloud login or cross-device sync is claimed. Keep a backup before reinstalling or switching signing keys.",
                 style = MaterialTheme.typography.labelSmall,
@@ -508,7 +509,9 @@ private fun SettingsCard(title: String, icon: androidx.compose.ui.graphics.vecto
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
