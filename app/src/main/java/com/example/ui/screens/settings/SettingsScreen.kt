@@ -138,25 +138,19 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Box(
-                        modifier = Modifier.size(88.dp).clip(RoundedCornerShape(24.dp))
+                        modifier = Modifier.size(68.dp).clip(RoundedCornerShape(20.dp))
                             .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
-                        BunnyCompanion(size = 78.dp, mood = BunnyMood.Resting)
+                        BunnyCompanion(size = 60.dp, mood = BunnyMood.Resting)
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("DEVICE PROFILE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         Text(
                             localProfile?.displayName?.takeIf { it.isNotBlank() } ?: profileName.ifBlank { "Your profile" },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text("Private profile · stored on this device", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            localProfile?.let { "Profile database: active" } ?: "Profile database: waiting for setup",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
                 OutlinedTextField(
@@ -195,9 +189,9 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Biometric unlock", style = MaterialTheme.typography.titleMedium)
+                            Text("Biometric-first sign-in", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "Use your device's enrolled biometric to open the app. Your six-digit PIN remains available as a fallback.",
+                                "When enabled, fingerprint or face starts automatically at sign-in. Your app PIN appears only if biometrics are unavailable or cancelled.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
