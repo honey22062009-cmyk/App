@@ -139,7 +139,7 @@ fun DashboardScreen(
                 .padding(horizontal = horizontalPadding, vertical = 24.dp)
                 .testTag("dashboard_lazy_column"),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             item {
@@ -194,37 +194,14 @@ fun DashboardScreen(
             }
 
             item {
-                if (wide) {
-                    Row(
-                        modifier = Modifier.width(contentWidth).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        ProtectionPanel(
-                            modifier = Modifier.weight(1.15f),
-                            enabled = isProtectionEnabled,
-                            permissionsHealthy = permissionsHealthy,
-                            managedCount = activeManagedApps.size,
-                            onToggle = { enabled -> scope.launch { repository.settings.setProtectionEnabled(enabled) } },
-                            onPermissions = onNavigateToPermissions
-                        )
-                        CompanionPanel(modifier = Modifier.weight(0.85f), onFocus = onNavigateToFocus)
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier.width(contentWidth).fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        ProtectionPanel(
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = isProtectionEnabled,
-                            permissionsHealthy = permissionsHealthy,
-                            managedCount = activeManagedApps.size,
-                            onToggle = { enabled -> scope.launch { repository.settings.setProtectionEnabled(enabled) } },
-                            onPermissions = onNavigateToPermissions
-                        )
-                        CompanionPanel(modifier = Modifier.fillMaxWidth(), onFocus = onNavigateToFocus)
-                    }
-                }
+                ProtectionPanel(
+                    modifier = Modifier.width(contentWidth).fillMaxWidth(),
+                    enabled = isProtectionEnabled,
+                    permissionsHealthy = permissionsHealthy,
+                    managedCount = activeManagedApps.size,
+                    onToggle = { enabled -> scope.launch { repository.settings.setProtectionEnabled(enabled) } },
+                    onPermissions = onNavigateToPermissions
+                )
             }
 
             if (!permissionsHealthy) {
@@ -249,57 +226,71 @@ fun DashboardScreen(
             }
 
             item {
-                if (wide) {
-                    Row(
-                        modifier = Modifier.width(contentWidth).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Column(Modifier.weight(1.1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            SectionHeading("At a glance", "Current protection and recent activity")
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                                MetricPanel(Modifier.weight(1f), activeManagedApps.size.toString(), "Managed apps")
-                                MetricPanel(Modifier.weight(1f), totalBlocksCount.toString(), "Blocked launches")
-                                MetricPanel(Modifier.weight(1f), if (isProtectionEnabled && permissionsHealthy) "On" else "Off", "Enforcement")
+                Column(
+                    modifier = Modifier.width(contentWidth).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    SectionHeading("At a glance", "Only the essentials")
+                    val transitionText = nextTransition?.let {
+                        val time = it.transitionDateTime.format(
+                            DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
+                        )
+                        "$time · ${if (it.isOpening) "opens" else "closes"} · ${it.appName}"
+                    } ?: "No upcoming schedule change"
+
+                    AppSurface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                listOf(
+                                    activeManagedApps.size.toString() to "Managed apps",
+                                    totalBlocksCount.toString() to "Blocked launches",
+                                    (if (isProtectionEnabled && permissionsHealthy) "On" else "Off") to "Enforcement"
+                                ).forEach { (value, label) ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(value, style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface)
+                                        Text(label, style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
                             }
-                        }
-                        AppSurface(modifier = Modifier.weight(0.9f), shape = RoundedCornerShape(16.dp)) {
-                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                Text("Next schedule change", style = MaterialTheme.typography.titleMedium)
-                                val transitionText = nextTransition?.let {
-                                    val time = it.transitionDateTime.format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
-                                    "$time · ${if (it.isOpening) "opens" else "closes"} · ${it.appName}"
-                                } ?: "No upcoming transition"
-                                InfoLine(Icons.Default.CalendarMonth, transitionText, "Based on your saved app schedules")
-                                InfoLine(
-                                    Icons.Default.Security,
-                                    if (isAdultProtectionEnabled) "Adult content protection is enabled" else "Adult content protection is off",
-                                    if (adultBlocksCount > 0) "$adultBlocksCount restricted attempts recorded" else "Web and search protection settings"
-                                )
+                            Box(
+                                modifier = Modifier.fillMaxWidth().height(1.dp)
+                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.CalendarMonth, contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Next schedule change", style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(transitionText, style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface)
+                                }
                             }
-                        }
-                    }
-                } else {
-                    Column(Modifier.width(contentWidth).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SectionHeading("At a glance", "Current protection and recent activity")
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                            MetricPanel(Modifier.weight(1f), activeManagedApps.size.toString(), "Managed apps")
-                            MetricPanel(Modifier.weight(1f), totalBlocksCount.toString(), "Blocked launches")
-                            MetricPanel(Modifier.weight(1f), if (isProtectionEnabled && permissionsHealthy) "On" else "Off", "Enforcement")
-                        }
-                        AppSurface(shape = RoundedCornerShape(16.dp)) {
-                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                Text("Next schedule change", style = MaterialTheme.typography.titleMedium)
-                                val transitionText = nextTransition?.let {
-                                    val time = it.transitionDateTime.format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
-                                    "$time · ${if (it.isOpening) "opens" else "closes"} · ${it.appName}"
-                                } ?: "No upcoming transition"
-                                InfoLine(Icons.Default.CalendarMonth, transitionText, "Based on your saved app schedules")
-                                InfoLine(
-                                    Icons.Default.Security,
-                                    if (isAdultProtectionEnabled) "Adult content protection is enabled" else "Adult content protection is off",
-                                    if (adultBlocksCount > 0) "$adultBlocksCount restricted attempts recorded" else "Web and search protection settings"
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Security, contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    if (isAdultProtectionEnabled) "Content protection is on" else "Content protection is off",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                Spacer(Modifier.weight(1f))
+                                if (adultBlocksCount > 0) {
+                                    Text("$adultBlocksCount blocked", style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
                     }
@@ -309,36 +300,49 @@ fun DashboardScreen(
             item {
                 Column(
                     modifier = Modifier.width(contentWidth).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    SectionHeading("Recent activity", "The latest restricted app launches")
-                    if (recentBlocks.isEmpty()) {
-                        AppSurface(modifier = Modifier.fillMaxWidth()) {
-                            Row(modifier = Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(22.dp))
+                    SectionHeading("Recent activity", "Your latest blocked launches")
+                    AppSurface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                        if (recentBlocks.isEmpty()) {
+                            Row(
+                                modifier = Modifier.padding(18.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.CheckCircle, contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(22.dp))
                                 Spacer(Modifier.width(12.dp))
-                                Column {
-                                    Text("Nothing blocked recently", style = MaterialTheme.typography.titleMedium)
-                                    Text(
-                                        "When a managed app is restricted, its event will appear here.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                Text("No recent blocks. Your activity will appear here.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                        }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            recentBlocks.take(8).forEach { event ->
-                                AppSurface(modifier = Modifier.fillMaxWidth()) {
-                                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        AppIconImage(packageName = event.appPackage, size = 40.dp)
-                                        Spacer(Modifier.width(12.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(event.appName, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                                            Text(event.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                recentBlocks.take(3).forEachIndexed { index, event ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        AppIconImage(packageName = event.appPackage, size = 36.dp)
+                                        Spacer(Modifier.width(11.dp))
+                                        Column(modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(event.appName, style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                            Text(event.reason, style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                         }
-                                        Text(event.formattedTime, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(event.formattedTime, style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (index < minOf(recentBlocks.size, 3) - 1) {
+                                        Box(
+                                            Modifier.fillMaxWidth().height(1.dp)
+                                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                                        )
                                     }
                                 }
                             }
