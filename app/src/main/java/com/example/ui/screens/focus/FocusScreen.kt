@@ -110,6 +110,7 @@ fun FocusScreen() {
     val scope = rememberCoroutineScope()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var justCompleted by remember { mutableStateOf(false) }
+    var focusDetailTab by remember { mutableStateOf("Progress") }
     val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) scope.launch {
             runCatching {
@@ -206,7 +207,7 @@ fun FocusScreen() {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = horizontalInset, vertical = 24.dp)
                 .width(contentWidth),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
@@ -337,73 +338,42 @@ fun FocusScreen() {
                 )
             }
 
-            if (isWideLayout) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Box(Modifier.weight(1f)) {
-                        FocusRoomPanel(
-                            selectedSound = ambientSound,
-                            volume = ambientVolume,
-                            errorMessage = ambientError,
-                            onSoundSelected = { ambientSound = it },
-                            onVolumeChange = { ambientVolume = it }
-                        )
-                    }
-                    Box(Modifier.weight(1f)) {
-                        ProgressPanel(
-                            snapshot = snapshot,
-                            todayIndex = todayIndex,
-                            currentStreak = currentStreak,
-                            dailyGoal = dailyGoal,
-                            weeklyGoal = weeklyGoal,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("Progress", "Sound", "History", "Insights").forEach { tab ->
+                    FilterChip(
+                        selected = focusDetailTab == tab,
+                        onClick = { focusDetailTab = tab },
+                        label = { Text(tab) }
+                    )
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Box(Modifier.weight(1f)) {
-                        FocusHistoryPanel(
-                            records = snapshot.historyRecords,
-                            onExport = { csvLauncher.launch("strict-blocker-focus-history.csv") }
-                        )
-                    }
-                    Box(Modifier.weight(1f)) {
-                        FocusInsightsPanel(
-                            records = snapshot.historyRecords,
-                            dailyHistory = snapshot.dailyFocusHistory
-                        )
-                    }
-                }
-            } else {
-                FocusRoomPanel(
+            }
+
+            when (focusDetailTab) {
+                "Sound" -> FocusRoomPanel(
                     selectedSound = ambientSound,
                     volume = ambientVolume,
                     errorMessage = ambientError,
                     onSoundSelected = { ambientSound = it },
                     onVolumeChange = { ambientVolume = it }
                 )
-                ProgressPanel(
+                "History" -> FocusHistoryPanel(
+                    records = snapshot.historyRecords,
+                    onExport = { csvLauncher.launch("strict-blocker-focus-history.csv") }
+                )
+                "Insights" -> FocusInsightsPanel(
+                    records = snapshot.historyRecords,
+                    dailyHistory = snapshot.dailyFocusHistory
+                )
+                else -> ProgressPanel(
                     snapshot = snapshot,
                     todayIndex = todayIndex,
                     currentStreak = currentStreak,
                     dailyGoal = dailyGoal,
                     weeklyGoal = weeklyGoal,
                     modifier = Modifier.fillMaxWidth()
-                )
-                FocusHistoryPanel(
-                    records = snapshot.historyRecords,
-                    onExport = { csvLauncher.launch("strict-blocker-focus-history.csv") }
-                )
-                FocusInsightsPanel(
-                    records = snapshot.historyRecords,
-                    dailyHistory = snapshot.dailyFocusHistory
                 )
             }
         }
